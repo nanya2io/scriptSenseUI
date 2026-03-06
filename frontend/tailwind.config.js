@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+    darkMode: 'class', // Enables toggle-based dark mode
     content: [
         "./index.html",
         "./src/**/*.{js,ts,jsx,tsx}",
@@ -7,37 +8,45 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['Inter', 'system-ui', 'sans-serif'],
+                sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
             },
             colors: {
-                primary: {
-                    50: '#f0f9ff',
-                    100: '#e0f2fe',
-                    200: '#bae6fd',
-                    300: '#7dd3fc',
-                    400: '#38bdf8',
-                    500: '#0ea5e9',
-                    600: '#0284c7',
-                    700: '#0369a1',
-                    800: '#075985',
-                    900: '#0c4a6e',
+                skin: {
+                    page: 'var(--bg-page)',
+                    card: 'var(--bg-card)',
+                    border: 'var(--border-light)',
+                    text: 'var(--text-main)',
+                    muted: 'var(--text-muted)',
+                    accent: 'var(--accent-color)',
+                    glow: 'var(--accent-glow)',
+                    pill: 'var(--pill-bg)',
+                    'pill-active': 'var(--pill-active)',
+                    'accent-dark': 'var(--accent-dark)',
                 },
-                accent: {
-                    50: '#faf5ff',
-                    100: '#f3e8ff',
-                    200: '#e9d5ff',
-                    300: '#d8b4fe',
-                    400: '#c084fc',
-                    500: '#a855f7',
-                    600: '#9333ea',
-                    700: '#7e22ce',
-                    800: '#6b21a8',
-                    900: '#581c87',
-                }
+                // Retaining primary accents for actions
+                primary: {
+                    50: '#fff0ed',
+                    100: '#ffdcd4',
+                    200: '#ffbfae',
+                    300: '#ff9a80',
+                    400: '#ff7754',
+                    500: '#ff5a36',
+                    600: '#e64620',
+                    700: '#bf3514',
+                    800: '#992d15',
+                    900: '#7e2916',
+                },
+            },
+            borderRadius: {
+                '4xl': '2rem',
+                '5xl': '2.5rem',
+                '6xl': '3.5rem',
+                'mac': '1rem', // Refined Mac window radius
             },
             backgroundImage: {
                 'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-                'glass': 'linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05))',
+                'glass-light': 'linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.3))',
+                'glass-dark': 'linear-gradient(135deg, rgba(40, 40, 42, 0.7), rgba(40, 40, 42, 0.3))',
             },
             backdropBlur: {
                 xs: '2px',

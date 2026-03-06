@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
-import { ZoomIn, ZoomOut, Maximize, Minimize, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ZoomIn, ZoomOut, Maximize, Minimize, ChevronLeft, ChevronRight, FileText, Search } from 'lucide-react';
+import CardWrapper from './CardWrapper';
 import { getFileUrl } from '../services/api';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
@@ -32,31 +33,18 @@ const PDFViewer = ({ answersheetId, currentPage, onPageSelect, onRegionSelect })
         return () => observer.disconnect();
     }, []);
 
-    // Auto-fit logic
-    useEffect(() => {
-        if (fitToPage && containerSize.height > 0) {
-            // We can't set scale directly without knowing page dimensions
-            // But we can let Page component handle it using height prop?
-            // React-pdf Page component doesn't auto-scale by prop if scale is set?
-            // Actually, if we pass height, it calculates scale.
-            // But we handle scale manually for zoom.
-            // Let's rely on Page onLoad to get dimensions and set scale.
-        }
-    }, [fitToPage, containerSize]);
-
     const onDocumentLoadSuccess = ({ numPages }) => {
         setNumPages(numPages);
     };
 
     const onPageLoadSuccess = ({ width, height, originalWidth, originalHeight }) => {
         if (fitToPage && containerSize.height > 0) {
-            const availableHeight = containerSize.height - 40; // padding
+            const availableHeight = containerSize.height - 40;
             const availableWidth = containerSize.width - 40;
 
             const scaleHeight = availableHeight / originalHeight;
             const scaleWidth = availableWidth / originalWidth;
 
-            // Fit to page means fitting the whole page in view (min of scales)
             const newScale = Math.min(scaleHeight, scaleWidth);
             setScale(newScale);
         }
@@ -64,15 +52,7 @@ const PDFViewer = ({ answersheetId, currentPage, onPageSelect, onRegionSelect })
 
     const toggleFit = () => {
         setFitToPage(!fitToPage);
-        if (!fitToPage) {
-            // Enabling fit - logic handles it in render/onPageLoad? 
-            // We need to trigger a recalc. 
-            // Better to just set a flag and let the effect or render logic handle it.
-            // Since we use scale for rendering, we need to calculate it.
-            // We can't get originalHeight easily here unless we stored it.
-            // But Page onLoadSuccess gives it.
-            // Let's just reset scale to 1 if disabling fit, or keep current.
-        } else {
+        if (fitToPage) {
             setScale(1.0);
         }
     };
@@ -80,7 +60,7 @@ const PDFViewer = ({ answersheetId, currentPage, onPageSelect, onRegionSelect })
     const handleZoom = (direction) => {
         setFitToPage(false);
         setScale(prev => {
-            const newScale = direction === 'in' ? prev + 0.1 : prev - 0.1;
+            const newScale = direction === 'in' ? prev + 0.15 : prev - 0.15;
             return Math.max(0.2, Math.min(5.0, newScale));
         });
     };
@@ -136,7 +116,6 @@ const PDFViewer = ({ answersheetId, currentPage, onPageSelect, onRegionSelect })
                 const canvasRect = canvas.getBoundingClientRect();
                 const containerRect = container.getBoundingClientRect();
 
-                // Adjust selection to be relative to the CANVAS
                 const offsetX = containerRect.left - canvasRect.left;
                 const offsetY = containerRect.top - canvasRect.top;
 
@@ -177,42 +156,48 @@ const PDFViewer = ({ answersheetId, currentPage, onPageSelect, onRegionSelect })
             top: `${y}px`,
             width: `${width}px`,
             height: `${height}px`,
-            border: '2px solid #0ea5e9',
-            backgroundColor: 'rgba(14, 165, 233, 0.15)',
-            boxShadow: '0 0 15px rgba(14, 165, 233, 0.3)',
-            borderRadius: '4px',
+            border: '3px solid var(--accent)',
+            backgroundColor: 'rgba(var(--accent-rgb), 0.1)',
+            boxShadow: '0 0 20px rgba(var(--accent-rgb), 0.3)',
+            borderRadius: '12px',
             pointerEvents: 'none',
-            zIndex: 20
+            zIndex: 50
         };
     };
 
     return (
-        <div className="glass-strong h-full rounded-xl overflow-hidden flex flex-col relative">
-            {/* Controls */}
-            <div className="p-4 border-b border-white border-opacity-10 flex items-center justify-between shrink-0 h-16">
-                <h3 className="font-semibold">PDF Viewer</h3>
-                <div className="flex gap-2 items-center">
+        <CardWrapper className="h-full flex flex-col p-0 overflow-hidden isolate" noPadding>
+            {/* ── Toolbar ────────────────────────── */}
+            <div className="p-4 border-b border-skin-border flex items-center justify-between shrink-0 bg-skin-accent/5">
+                <div className="flex items-center gap-2">
+                    <div className="p-2 bg-skin-accent text-skin-page rounded-lg">
+                        <FileText className="w-4 h-4" />
+                    </div>
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-skin-text">Document Viewer</span>
+                </div>
+
+                <div className="flex items-center gap-1.5 p-1 bg-skin-page border border-skin-border rounded-xl">
                     <button
                         onClick={toggleFit}
-                        className={`p-2 rounded hover:bg-white hover:bg-opacity-10 ${fitToPage ? 'text-primary-400 bg-white bg-opacity-5' : ''}`}
-                        title={fitToPage ? "Switch to Manual Zoom" : "Fit to Page"}
+                        className={`p-1.5 rounded-lg transition-all ${fitToPage ? 'bg-skin-accent text-skin-page' : 'text-skin-muted hover:text-skin-accent'}`}
+                        title={fitToPage ? "Manual Mode" : "Auto Fit"}
                     >
                         {fitToPage ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
                     </button>
-                    <div className="h-4 w-px bg-white bg-opacity-20 mx-1"></div>
+                    <div className="w-px h-4 bg-skin-border mx-1" />
                     <button
                         onClick={() => handleZoom('out')}
-                        className="p-2 hover:bg-white hover:bg-opacity-10 rounded"
+                        className="p-1.5 text-skin-muted hover:text-skin-accent rounded-lg"
                         title="Zoom Out"
                     >
                         <ZoomOut className="w-4 h-4" />
                     </button>
-                    <span className="text-xs text-gray-400 w-12 text-center">
+                    <span className="text-[10px] font-bold text-skin-text w-10 text-center tracking-tighter">
                         {Math.round(scale * 100)}%
                     </span>
                     <button
                         onClick={() => handleZoom('in')}
-                        className="p-2 hover:bg-white hover:bg-opacity-10 rounded"
+                        className="p-1.5 text-skin-muted hover:text-skin-accent rounded-lg"
                         title="Zoom In"
                     >
                         <ZoomIn className="w-4 h-4" />
@@ -220,50 +205,48 @@ const PDFViewer = ({ answersheetId, currentPage, onPageSelect, onRegionSelect })
                 </div>
             </div>
 
-            {/* PDF Display */}
-            <div className="flex-1 w-full relative group overflow-hidden bg-black/20" ref={containerRef}>
-                {/* Floating Navigation */}
-                <div className="absolute inset-y-0 left-0 w-24 z-20 flex items-center justify-start pl-4 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity">
+            {/* ── PDF Workspace ──────────────────── */}
+            <div className="flex-1 w-full relative group overflow-hidden bg-black/5 dark:bg-black/40" ref={containerRef}>
+                {/* Float Nav */}
+                <div className="absolute inset-y-0 left-0 w-20 z-30 flex items-center justify-start pl-4 pointer-events-none opacity-0 group-hover:opacity-100 transition-all duration-300">
                     <button
                         onClick={() => currentPage > 0 && onPageSelect(currentPage - 1)}
                         disabled={currentPage === 0}
-                        className={`p-3 rounded-full bg-black/50 text-white backdrop-blur-md border border-white/10 hover:bg-black/70 transition-all pointer-events-auto shadow-lg hover:scale-110 active:scale-95 ${currentPage === 0 ? 'opacity-30 cursor-not-allowed' : ''}`}
-                        title="Previous Page"
+                        className={`p-4 rounded-full bg-skin-card shadow-xl border border-skin-border text-skin-text hover:bg-skin-accent hover:text-skin-page transition-all pointer-events-auto active:scale-95 ${currentPage === 0 ? 'opacity-20 cursor-not-allowed' : ''}`}
                     >
-                        <ChevronLeft className="w-8 h-8" />
+                        <ChevronLeft className="w-6 h-6" />
                     </button>
                 </div>
-                <div className="absolute inset-y-0 right-0 w-24 z-20 flex items-center justify-end pr-4 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="absolute inset-y-0 right-0 w-20 z-30 flex items-center justify-end pr-4 pointer-events-none opacity-0 group-hover:opacity-100 transition-all duration-300">
                     <button
                         onClick={() => currentPage < numPages - 1 && onPageSelect(currentPage + 1)}
                         disabled={currentPage === numPages - 1}
-                        className={`p-3 rounded-full bg-black/50 text-white backdrop-blur-md border border-white/10 hover:bg-black/70 transition-all pointer-events-auto shadow-lg hover:scale-110 active:scale-95 ${currentPage === numPages - 1 ? 'opacity-30 cursor-not-allowed' : ''}`}
-                        title="Next Page"
+                        className={`p-4 rounded-full bg-skin-card shadow-xl border border-skin-border text-skin-text hover:bg-skin-accent hover:text-skin-page transition-all pointer-events-auto active:scale-95 ${currentPage === numPages - 1 ? 'opacity-20 cursor-not-allowed' : ''}`}
                     >
-                        <ChevronRight className="w-8 h-8" />
+                        <ChevronRight className="w-6 h-6" />
                     </button>
                 </div>
 
                 <div className="h-full overflow-auto p-4 custom-scrollbar relative">
                     <div
-                        className="relative mx-auto inline-block cursor-crosshair shadow-2xl glass rounded-lg touch-none"
+                        className="relative mx-auto inline-block cursor-crosshair shadow-[0_32px_64px_-12px_rgba(0,0,0,0.2)] dark:shadow-none rounded-xl touch-none bg-skin-page border-8 border-skin-page transition-shadow"
                         onMouseDown={handleMouseDown}
                         onMouseMove={handleMouseMove}
                         onMouseUp={handleMouseUp}
                         onTouchStart={handleTouchStart}
                         onTouchMove={handleTouchMove}
                         onTouchEnd={handleTouchEnd}
-                        style={{ lineHeight: 0, minWidth: '200px', minHeight: '300px' }} // Min dimensions to prevent collapse
+                        style={{ lineHeight: 0, minWidth: '200px', minHeight: '300px' }}
                     >
                         <Document
                             file={pdfUrl}
                             onLoadSuccess={onDocumentLoadSuccess}
                             loading={
                                 <div className="flex items-center justify-center p-20">
-                                    <div className="spinner"></div>
+                                    <div className="w-8 h-8 border-4 border-skin-accent/20 border-t-skin-accent rounded-full animate-spin"></div>
                                 </div>
                             }
-                            error={<div className="text-red-400 p-20 flex flex-col items-center"><span className="text-2xl mb-2">⚠️</span>Failed to load PDF</div>}
+                            error={<div className="text-red-500 font-bold p-20 flex flex-col items-center uppercase tracking-widest text-[10px]"><Search className="w-8 h-8 mb-4 opacity-20" /> Registry Fault</div>}
                             className="flex justify-center"
                         >
                             <Page
@@ -272,12 +255,8 @@ const PDFViewer = ({ answersheetId, currentPage, onPageSelect, onRegionSelect })
                                 onLoadSuccess={onPageLoadSuccess}
                                 renderTextLayer={false}
                                 renderAnnotationLayer={false}
-                                className="rounded-lg shadow-lg bg-white"
-                                loading={
-                                    <div className="w-[600px] h-[800px] bg-white/5 animate-pulse rounded-lg flex items-center justify-center text-gray-500">
-                                        Loading Page...
-                                    </div>
-                                }
+                                className="rounded-lg overflow-hidden"
+                                loading={null}
                             />
                         </Document>
 
@@ -288,29 +267,28 @@ const PDFViewer = ({ answersheetId, currentPage, onPageSelect, onRegionSelect })
                 </div>
             </div>
 
-            {/* Page Thumbnails */}
-            <div className="p-4 border-t border-white border-opacity-10 overflow-x-auto bg-black bg-opacity-20 shrink-0 h-32 flex items-center">
-                <div className="flex gap-2 mx-auto justify-center min-w-min h-full items-center">
+            {/* ── Mini Map Thumbnails ────────────── */}
+            <div className="p-4 border-t border-skin-border overflow-x-auto bg-skin-accent/5 shrink-0 h-36 flex items-center shadow-inner">
+                <div className="flex gap-4 mx-auto justify-center min-w-min h-full items-center px-4">
                     {numPages > 0 ? Array.from({ length: numPages }, (_, i) => (
                         <button
                             key={i}
                             onClick={() => onPageSelect(i)}
-                            className={`flex-shrink-0 border-2 rounded-md overflow-hidden transition-all transform hover:scale-105 h-20 w-16 bg-white/5 ${i === currentPage
-                                ? 'border-primary-500 shadow-md ring-2 ring-primary-500 ring-opacity-50 scale-105'
-                                : 'border-transparent hover:border-primary-300 opacity-70 hover:opacity-100'
+                            className={`flex-shrink-0 border-4 rounded-xl overflow-hidden transition-all transform hover:scale-105 h-[5.5rem] w-16 relative bg-skin-page ${i === currentPage
+                                ? 'border-skin-accent shadow-md shadow-skin-accent/20 scale-110 z-10'
+                                : 'border-skin-border opacity-50 hover:opacity-100'
                                 }`}
                         >
-                            <div className="w-full h-full flex items-center justify-center text-xs text-gray-500">
+                            <div className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-skin-muted">
                                 {i + 1}
                             </div>
-                            {/* Optimization: Don't render Document in every thumbnail button to prevent lag */}
                         </button>
                     )) : (
-                        <div className="text-gray-500 text-sm">Loading pages...</div>
+                        <div className="text-skin-muted text-[10px] font-bold uppercase tracking-widest">Index Loading...</div>
                     )}
                 </div>
             </div>
-        </div>
+        </CardWrapper>
     );
 };
 

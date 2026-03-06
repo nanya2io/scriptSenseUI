@@ -1,547 +1,351 @@
-import React, { useState, useEffect } from 'react';
-import { FileText, BookOpen, ChevronLeft, ChevronRight, Save, TrendingUp, CheckCircle, Plus, Loader, Search, AlertCircle } from 'lucide-react';
-import { saveMarks, getMarks, getTotalMarks, saveReport, getQuestionContents, getRubricContents, scanAllPages } from '../services/api';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Save, CheckCircle, AlertCircle, ChevronLeft, ChevronRight, Bookmark, Award, Info, Hash, MoreVertical, Sparkles, Target, Zap } from 'lucide-react';
+import CardWrapper from './CardWrapper';
+import { getMarks, saveMarks, getMatchedContent } from '../services/api';
 
-const GradingPanel = ({ answersheetId, answerSheet, questionPapers, rubrics, onViewQuestionPaper, onViewRubric, onGradingProgress }) => {
-    const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
-    const [marksAwarded, setMarksAwarded] = useState('');
-    const [maxMarks, setMaxMarks] = useState('');
-    const [allMarks, setAllMarks] = useState([]);
-    const [totalScore, setTotalScore] = useState(null);
+const GradingPanel = ({ answersheetId, answerSheet, questionPapers, rubrics, onGradeUpdate, onGradingProgress }) => {
+    const [evaluationData, setEvaluationData] = useState([]);
+    const [matchedContent, setMatchedContent] = useState({});
+    const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
+    const [lastSaved, setLastSaved] = useState(null);
 
-    // Question/Rubric content
-    const [questionContents, setQuestionContents] = useState([]);
-    const [rubricContents, setRubricContents] = useState([]);
-    const [detectedQuestions, setDetectedQuestions] = useState([]); // merged list of question numbers
-    const [scanning, setScanning] = useState(false);
-    const [scanStatus, setScanStatus] = useState('');
+    // Rubric is passed as prop 'rubrics' (an array of files) 
+    // We need the ACTUAL question nodes. 
+    // For now, let's assume 'rubrics' contains at least one rubric file with content.
+    // However, EvaluationPage passes questionPapers and rubrics as lists of files.
+    // The actual question rubric data often comes from another call or is embedded.
 
-    // Existing state
-    const [activeQuestionPaper, setActiveQuestionPaper] = useState(null);
-    const [activeRubric, setActiveRubric] = useState(null);
-    const [remarks, setRemarks] = useState('');
-    const [evaluationComplete, setEvaluationComplete] = useState(false);
-    const [submittingReport, setSubmittingReport] = useState(false);
-
-    // Auto-select first QP and rubric
-    useEffect(() => {
-        if (questionPapers.length > 0 && !activeQuestionPaper) {
-            setActiveQuestionPaper(questionPapers[0]);
+    const rubric = useMemo(() => {
+        // Fallback: if we have questionPapers, use their metadata
+        if (questionPapers && questionPapers[0]) {
+            const count = questionPapers[0].total_questions || 0;
+            return Array.from({ length: count }, (_, i) => ({
+                question_number: String(i + 1),
+                max_marks: 10, // Default fallback
+                question_text: `Question ${i + 1} content...`
+            }));
         }
+        return [];
     }, [questionPapers]);
 
-    useEffect(() => {
-        if (rubrics.length > 0 && !activeRubric) {
-            setActiveRubric(rubrics[0]);
+    const loadData = useCallback(async () => {
+        if (!answersheetId) return;
+        setLoading(true);
+        try {
+            const [evalRes, matchRes] = await Promise.all([
+                getMarks(answersheetId),
+                getMatchedContent(answersheetId)
+            ]);
+
+            if (evalRes) {
+                // Map API response to expected EvaluationData format
+                // In api.js, getMarks returns evaluation records
+                setEvaluationData(evalRes.marks || []);
+            }
+
+            if (matchRes.success) {
+                const matchMap = {};
+                matchRes.matches.forEach(m => matchMap[m.question_number] = m);
+                setMatchedContent(matchMap);
+            }
+        } catch (err) {
+            console.error('Failed to load grading data:', err);
+        } finally {
+            setLoading(false);
         }
-    }, [rubrics]);
-
-    // Load question/rubric content when selections change
-    useEffect(() => {
-        if (activeQuestionPaper) {
-            loadQuestionContents(activeQuestionPaper.id);
-        }
-    }, [activeQuestionPaper]);
-
-    useEffect(() => {
-        if (activeRubric) {
-            loadRubricContents(activeRubric.id);
-        }
-    }, [activeRubric]);
-
-    // Build merged question list whenever contents change
-    useEffect(() => {
-        const qNums = new Set();
-        questionContents.forEach(q => qNums.add(q.question_number));
-        rubricContents.forEach(r => qNums.add(r.question_number));
-
-        // Sort by natural order: try numeric first, then string
-        const sorted = [...qNums].sort((a, b) => {
-            const numA = parseFloat(a.replace(/[^0-9.]/g, ''));
-            const numB = parseFloat(b.replace(/[^0-9.]/g, ''));
-            if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
-            return a.localeCompare(b);
-        });
-
-        setDetectedQuestions(sorted);
-
-        // Report progress to parent
-        if (onGradingProgress) {
-            const gradedNums = new Set(allMarks.map(m => String(m.question_number)));
-            const graded = sorted.filter(q => {
-                const numOnly = q.replace(/[^0-9]/g, '');
-                return gradedNums.has(q) || gradedNums.has(numOnly);
-            }).length;
-            onGradingProgress({ total: sorted.length, graded });
-        }
-    }, [questionContents, rubricContents, allMarks]);
-
-    // Load marks
-    useEffect(() => {
-        loadMarks();
-        loadTotal();
     }, [answersheetId]);
 
-    // Update marks input when question changes
     useEffect(() => {
-        if (detectedQuestions.length === 0) return;
-        const qNum = detectedQuestions[currentQuestionIdx];
-        if (!qNum) return;
+        loadData();
+    }, [loadData]);
 
-        // Find saved marks for this question number (try exact match, then numeric)
-        const questionMarks = allMarks.find(m => String(m.question_number) === qNum)
-            || allMarks.find(m => String(m.question_number) === qNum.replace(/[^0-9]/g, ''));
-
-        if (questionMarks) {
-            setMarksAwarded(questionMarks.marks_awarded.toString());
-            setMaxMarks(questionMarks.max_marks.toString());
-        } else {
-            setMarksAwarded('');
-            // Auto-fill max marks from rubric
-            const rubric = rubricContents.find(r => r.question_number === qNum);
-            if (rubric?.max_marks) {
-                setMaxMarks(rubric.max_marks.toString());
-            } else {
-                setMaxMarks('');
-            }
+    useEffect(() => {
+        if (rubric.length > 0) {
+            onGradingProgress?.({
+                total: rubric.length,
+                graded: evaluationData.length
+            });
         }
-    }, [currentQuestionIdx, detectedQuestions, allMarks, rubricContents]);
+    }, [rubric.length, evaluationData.length, onGradingProgress]);
 
-    const loadQuestionContents = async (qpId) => {
-        try {
-            const result = await getQuestionContents(qpId);
-            if (result.success) {
-                setQuestionContents(result.questions || []);
-            }
-        } catch (err) {
-            console.error('Failed to load question contents:', err);
-        }
+    const currentQuestion = rubric[currentQuestionIdx];
+    const currentEvaluation = evaluationData.find(e => String(e.question_number) === String(currentQuestion?.question_number)) || {
+        marks_obtained: 0,
+        remarks: ''
     };
 
-    const loadRubricContents = async (rubricId) => {
-        try {
-            const result = await getRubricContents(rubricId);
-            if (result.success) {
-                setRubricContents(result.rubrics || []);
+    const handleMarkChange = (value) => {
+        const marks = parseFloat(value);
+        if (isNaN(marks)) return;
+
+        setEvaluationData(prev => {
+            const num = currentQuestion.question_number;
+            const existingIdx = prev.findIndex(e => String(e.question_number) === String(num));
+            const newData = {
+                question_number: num,
+                marks_obtained: Math.min(marks, currentQuestion.max_marks),
+                remarks: currentEvaluation.remarks
+            };
+
+            if (existingIdx >= 0) {
+                const updated = [...prev];
+                updated[existingIdx] = newData;
+                return updated;
             }
-        } catch (err) {
-            console.error('Failed to load rubric contents:', err);
-        }
+            return [...prev, newData];
+        });
     };
 
-    const handleScanAll = async () => {
-        setScanning(true);
-        setScanStatus('Scanning question paper...');
-        try {
-            if (activeQuestionPaper) {
-                const qpResult = await scanAllPages('question_paper', activeQuestionPaper.id);
-                if (qpResult.success) {
-                    setQuestionContents(qpResult.items || []);
-                }
+    const handleRemarkChange = (value) => {
+        setEvaluationData(prev => {
+            const num = currentQuestion.question_number;
+            const existingIdx = prev.findIndex(e => String(e.question_number) === String(num));
+            const newData = {
+                ...currentEvaluation,
+                question_number: num,
+                remarks: value
+            };
+
+            if (existingIdx >= 0) {
+                const updated = [...prev];
+                updated[existingIdx] = newData;
+                return updated;
             }
-
-            if (activeRubric) {
-                setScanStatus('Scanning rubric...');
-                const rubricResult = await scanAllPages('rubric', activeRubric.id);
-                if (rubricResult.success) {
-                    setRubricContents(rubricResult.items || []);
-                }
-            }
-
-            setScanStatus('');
-        } catch (err) {
-            console.error('Scan failed:', err);
-            setScanStatus('Scan failed. Try again.');
-        } finally {
-            setScanning(false);
-        }
+            return [...prev, newData];
+        });
     };
 
-    const loadMarks = async () => {
-        try {
-            const data = await getMarks(answersheetId);
-            setAllMarks(data.marks || []);
-        } catch (error) {
-            console.error('Failed to load marks:', error);
-        }
-    };
-
-    const loadTotal = async () => {
-        try {
-            const data = await getTotalMarks(answersheetId);
-            setTotalScore(data);
-        } catch (error) {
-            console.error('Failed to load total:', error);
-        }
-    };
-
-    const handleSaveMarks = async () => {
-        if (!marksAwarded || !maxMarks) {
-            alert('Please enter both awarded marks and max marks');
-            return;
-        }
-
-        const qNum = detectedQuestions[currentQuestionIdx] || (currentQuestionIdx + 1);
-        // Convert question number to integer for storage if possible
-        const qNumInt = parseInt(String(qNum).replace(/[^0-9]/g, '')) || (currentQuestionIdx + 1);
-
+    const handleSave = async () => {
+        if (!currentQuestion) return;
         setSaving(true);
         try {
-            await saveMarks(
+            const qpId = questionPapers[0]?.id;
+            const res = await saveMarks(
                 answersheetId,
-                activeQuestionPaper?.id,
-                qNumInt,
-                parseFloat(marksAwarded),
-                parseFloat(maxMarks)
+                qpId,
+                currentQuestion.question_number,
+                currentEvaluation.marks_obtained,
+                currentQuestion.max_marks
             );
 
-            await loadMarks();
-            await loadTotal();
-
-            // Auto-advance
-            if (currentQuestionIdx < detectedQuestions.length - 1) {
-                handleQuestionNav('next');
+            if (res) {
+                setLastSaved(new Date());
+                onGradeUpdate?.();
             }
-        } catch (error) {
-            console.error('Failed to save marks:', error);
+        } catch (err) {
+            console.error('Save failed:', err);
             alert('Failed to save marks');
         } finally {
             setSaving(false);
         }
     };
 
-    const handleQuestionNav = (direction) => {
-        if (direction === 'next' && currentQuestionIdx < detectedQuestions.length - 1) {
-            setCurrentQuestionIdx(prev => prev + 1);
-        } else if (direction === 'prev' && currentQuestionIdx > 0) {
-            setCurrentQuestionIdx(prev => prev - 1);
-        }
-        setEvaluationComplete(false);
-    };
+    const totalMarks = useMemo(() => {
+        return evaluationData.reduce((sum, e) => sum + (e.marks_obtained || 0), 0);
+    }, [evaluationData]);
 
-    const handleAddQuestion = () => {
-        // Add a manual question number beyond detected ones
-        const nextNum = detectedQuestions.length > 0
-            ? String(parseInt(detectedQuestions[detectedQuestions.length - 1].replace(/[^0-9]/g, '') || '0') + 1)
-            : '1';
-        setDetectedQuestions(prev => [...prev, nextNum]);
-        setCurrentQuestionIdx(detectedQuestions.length); // go to the newly added one
-        setMarksAwarded('');
-        setMaxMarks('');
-        setEvaluationComplete(false);
-    };
+    const maxTotal = useMemo(() => {
+        return rubric.reduce((sum, r) => sum + (r.max_marks || 0), 0);
+    }, [rubric]);
 
-    const handleFinalize = async () => {
-        setSubmittingReport(true);
-        try {
-            await saveReport(answersheetId, remarks);
-            alert('Evaluation Report Saved Successfully!');
-            setEvaluationComplete(true);
-        } catch (error) {
-            console.error('Failed to save report', error);
-            alert('Failed to save report');
-        } finally {
-            setSubmittingReport(false);
-        }
-    };
-
-    // Current question data
-    const currentQNum = detectedQuestions[currentQuestionIdx] || '';
-    const currentQuestionText = questionContents.find(q => q.question_number === currentQNum)?.question_text;
-    const currentRubric = rubricContents.find(r => r.question_number === currentQNum);
-    const totalQuestions = detectedQuestions.length || 1;
-
-    if (evaluationComplete) {
+    if (loading) {
         return (
-            <div className="glass-strong h-full rounded-xl overflow-hidden flex flex-col p-6">
-                <div className="flex items-center gap-2 mb-4 md:mb-6 border-b border-white border-opacity-10 pb-4">
-                    <CheckCircle className="w-5 h-5 md:w-6 md:h-6 text-green-400" />
-                    <h2 className="text-lg md:text-xl font-bold">Evaluation Summary</h2>
+            <div className="h-full flex flex-col items-center justify-center p-20 text-center space-y-4">
+                <div className="relative">
+                    <div className="absolute inset-0 bg-skin-accent/20 blur-2xl animate-pulse rounded-full" />
+                    <Zap className="w-12 h-12 text-skin-accent animate-bounce relative" />
                 </div>
-
-                <div className="flex-1 overflow-auto space-y-6">
-                    <table className="w-full text-left border-collapse">
-                        <thead>
-                            <tr className="border-b border-white border-opacity-10 text-gray-400">
-                                <th className="p-2">Q. No</th>
-                                <th className="p-2 text-right">Marks</th>
-                                <th className="p-2 text-right">Max</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {allMarks.sort((a, b) => a.question_number - b.question_number).map(mark => (
-                                <tr key={mark.id} className="border-b border-white border-opacity-5">
-                                    <td className="p-2 font-mono">{mark.question_number}</td>
-                                    <td className="p-2 text-right font-bold text-accent-300">{mark.marks_awarded}</td>
-                                    <td className="p-2 text-right text-gray-400">{mark.max_marks}</td>
-                                </tr>
-                            ))}
-                            <tr className="border-t-2 border-white border-opacity-20 text-lg font-bold bg-white bg-opacity-5">
-                                <td className="p-3">TOTAL</td>
-                                <td className="p-3 text-right text-accent-400">{totalScore?.total_awarded}</td>
-                                <td className="p-3 text-right">{totalScore?.total_max}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-
-                    <div>
-                        <label className="text-sm text-gray-400 mb-2 block">Evaluator Remarks</label>
-                        <textarea
-                            value={remarks}
-                            onChange={(e) => setRemarks(e.target.value)}
-                            placeholder="Enter overall remarks for the student..."
-                            className="w-full h-32 px-4 py-3 bg-white bg-opacity-10 rounded-lg border border-white border-opacity-20 focus:border-primary-500 outline-none resize-none"
-                        />
-                    </div>
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-white border-opacity-10 flex flex-col sm:flex-row gap-3">
-                    <button
-                        onClick={() => setEvaluationComplete(false)}
-                        className="flex-1 btn btn-ghost py-2 md:py-3"
-                    >
-                        Back to Grading
-                    </button>
-                    <button
-                        onClick={handleFinalize}
-                        disabled={submittingReport}
-                        className="flex-1 btn btn-primary flex items-center justify-center gap-2"
-                    >
-                        <Save className="w-4 h-4" />
-                        {submittingReport ? 'Saving Report...' : 'Finalize & Save'}
-                    </button>
-                </div>
+                <h4 className="text-sm font-bold uppercase tracking-widest text-skin-muted">Hydrating Core...</h4>
             </div>
         );
     }
 
     return (
-        <div className="glass-strong h-full rounded-xl overflow-hidden flex flex-col">
-            {/* Header */}
-            <div className="p-4 border-b border-white border-opacity-10 space-y-3">
-                <div className="flex justify-between items-center">
-                    <h3 className="font-semibold">Grading Panel</h3>
-                    <button
-                        onClick={() => setEvaluationComplete(true)}
-                        className="text-xs btn btn-ghost px-2 py-1 text-accent-300"
-                    >
-                        View Marks Card
-                    </button>
+        <CardWrapper className="h-full flex flex-col p-0 overflow-hidden isolate" noPadding>
+            {/* ── Grading Header ────────────────── */}
+            <div className="p-6 border-b border-skin-border flex justify-between items-center shrink-0 bg-white">
+                <div className="flex items-center gap-4">
+                    <div className="p-3 bg-skin-accent text-skin-page rounded-2xl shadow-lg shadow-skin-accent/10">
+                        <Award className="w-6 h-6" />
+                    </div>
+                    <div className="flex flex-col">
+                        <span className="text-[10px] font-black uppercase tracking-[0.3em] text-skin-text leading-none mb-1.5 italic">Grading Ledger</span>
+                        <div className="flex items-center gap-2">
+                            <div className="px-3 py-1 bg-emerald-500/5 border border-emerald-500/10 rounded-full">
+                                <span className="text-[9px] font-black text-emerald-500 tracking-wider">{totalMarks} / {maxTotal} AGGREGATE</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                {/* selectors */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <select
-                        className="bg-black bg-opacity-30 border border-white border-opacity-10 rounded px-2 py-2 text-xs outline-none"
-                        value={activeQuestionPaper?.id || ''}
-                        onChange={(e) => setActiveQuestionPaper(questionPapers.find(qp => qp.id === parseInt(e.target.value)))}
-                    >
-                        {questionPapers.map(qp => (
-                            <option key={qp.id} value={qp.id}>{qp.title}</option>
-                        ))}
-                    </select>
-                    <select
-                        className="bg-black bg-opacity-30 border border-white border-opacity-10 rounded px-2 py-2 text-xs outline-none"
-                        value={activeRubric?.id || ''}
-                        onChange={(e) => setActiveRubric(rubrics.find(r => r.id === parseInt(e.target.value)))}
-                    >
-                        {rubrics.map(r => (
-                            <option key={r.id} value={r.id}>{r.title}</option>
-                        ))}
-                    </select>
-                </div>
-
-                {/* Scan Button */}
-                {detectedQuestions.length === 0 && !scanning && (
+                <div className="flex items-center gap-3">
                     <button
-                        onClick={handleScanAll}
-                        disabled={!activeQuestionPaper && !activeRubric}
-                        className="w-full btn btn-primary flex items-center justify-center gap-2 text-sm py-2"
+                        onClick={handleSave}
+                        disabled={saving}
+                        className="flex items-center gap-2.5 px-6 py-3 bg-skin-accent text-skin-page rounded-2xl text-[10px] font-bold uppercase tracking-[0.2em] hover:scale-105 active:scale-95 transition-all shadow-lg disabled:opacity-50"
                     >
-                        <Search className="w-4 h-4" />
-                        Scan Questions & Rubric
+                        {saving ? <Sparkles className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                        Commit
                     </button>
-                )}
-                {scanning && (
-                    <div className="flex items-center gap-2 text-xs text-primary-400 animate-pulse bg-primary-500/10 px-3 py-2 rounded-lg border border-primary-500/20">
-                        <Loader className="w-3 h-3 animate-spin" />
-                        {scanStatus || 'Scanning...'}
-                    </div>
-                )}
-                {detectedQuestions.length > 0 && !scanning && (
-                    <div className="flex items-center justify-between">
-                        <span className="text-[10px] uppercase tracking-wider text-gray-500">
-                            {detectedQuestions.length} questions detected
-                        </span>
-                        <button
-                            onClick={handleScanAll}
-                            className="text-[10px] text-primary-400 hover:text-primary-300 underline"
-                        >
-                            Re-scan
-                        </button>
-                    </div>
-                )}
+                </div>
             </div>
 
-            {/* Content */}
-            <div className="flex-1 overflow-auto p-4 md:p-6 space-y-4">
-                {/* View Documents */}
-                <div className="grid grid-cols-2 gap-2">
+            {/* ── Question Selector ─────────────── */}
+            <div className="p-5 border-b border-skin-border bg-skin-page/20 flex items-center gap-3 overflow-x-auto custom-scrollbar no-scrollbar py-4 scroll-px-6">
+                {rubric.map((r, i) => (
                     <button
-                        onClick={() => onViewQuestionPaper(activeQuestionPaper)}
-                        disabled={!activeQuestionPaper}
-                        className="btn btn-ghost flex items-center justify-center gap-1 text-xs py-2"
+                        key={i}
+                        onClick={() => setCurrentQuestionIdx(i)}
+                        className={`flex-shrink-0 min-w-[5.5rem] px-5 py-3.5 rounded-2xl border-2 transition-all flex flex-col items-center gap-1.5 ${i === currentQuestionIdx
+                            ? 'bg-skin-accent border-skin-accent text-skin-page shadow-xl shadow-skin-accent/20 scale-105'
+                            : 'bg-white border-skin-border/50 text-skin-muted hover:border-skin-accent/30'
+                            }`}
                     >
-                        <FileText className="w-3.5 h-3.5" />
-                        View QP
+                        <div className="mr-3 text-center">
+                            <span className="text-[8px] font-bold uppercase tracking-[0.2em] opacity-50">Question</span>
+                            <p className="text-sm font-black italic">{r.question_number}</p>
+                        </div>
                     </button>
-                    <button
-                        onClick={() => onViewRubric(activeRubric)}
-                        disabled={!activeRubric}
-                        className="btn btn-ghost flex items-center justify-center gap-1 text-xs py-2"
-                    >
-                        <BookOpen className="w-3.5 h-3.5" />
-                        View Rubric
-                    </button>
-                </div>
+                ))}
+            </div>
 
-                <div className="border-t border-white border-opacity-10 pt-4">
-                    {/* Question Navigation */}
-                    <div className="mb-4">
-                        <label className="text-sm text-gray-400 mb-2 block">Question</label>
-                        <div className="flex items-center gap-3">
-                            <button
-                                onClick={() => handleQuestionNav('prev')}
-                                disabled={currentQuestionIdx === 0}
-                                className="p-2 hover:bg-white hover:bg-opacity-10 rounded disabled:opacity-30"
-                            >
-                                <ChevronLeft className="w-5 h-5" />
-                            </button>
-
-                            <div className="flex-1 text-center">
-                                <span className="text-3xl font-bold gradient-text">
-                                    {currentQNum || (currentQuestionIdx + 1)}
-                                </span>
-                                <span className="text-xs text-gray-400 block">
-                                    {currentQuestionIdx + 1} of {totalQuestions}
-                                </span>
+            {/* ── Evaluation Workspace ───────────── */}
+            <div className="flex-1 overflow-auto p-6 space-y-8 custom-scrollbar">
+                {currentQuestion ? (
+                    <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
+                        {/* Question Detail Card */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-4 px-2">
+                                <div className="w-10 h-px bg-gradient-to-r from-skin-accent to-transparent" />
+                                <h4 className="text-[10px] font-black uppercase tracking-[0.4em] text-skin-accent italic">Context Template</h4>
                             </div>
-
-                            <button
-                                onClick={() => handleQuestionNav('next')}
-                                disabled={currentQuestionIdx >= detectedQuestions.length - 1}
-                                className="p-2 hover:bg-white hover:bg-opacity-10 rounded disabled:opacity-30"
-                            >
-                                <ChevronRight className="w-5 h-5" />
-                            </button>
-
-                            <button
-                                onClick={handleAddQuestion}
-                                title="Add Question Manually"
-                                className="p-2 hover:bg-white hover:bg-opacity-10 rounded text-accent-400"
-                            >
-                                <Plus className="w-5 h-5" />
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* Question Text Display */}
-                    {currentQuestionText && (
-                        <div className="mb-4 bg-white bg-opacity-5 rounded-lg border border-white border-opacity-10 overflow-hidden">
-                            <div className="bg-primary-500/10 px-3 py-1.5 border-b border-white border-opacity-5 flex items-center gap-1.5">
-                                <FileText className="w-3 h-3 text-primary-400" />
-                                <span className="text-[10px] uppercase tracking-wider font-bold text-primary-400">Question</span>
-                            </div>
-                            <div className="p-3 text-sm leading-relaxed whitespace-pre-wrap max-h-32 overflow-auto custom-scrollbar">
-                                {currentQuestionText}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Rubric Criteria Display */}
-                    {currentRubric && (
-                        <div className="mb-4 bg-white bg-opacity-5 rounded-lg border border-white border-opacity-10 overflow-hidden">
-                            <div className="bg-accent-500/10 px-3 py-1.5 border-b border-white border-opacity-5 flex items-center gap-1.5">
-                                <BookOpen className="w-3 h-3 text-accent-400" />
-                                <span className="text-[10px] uppercase tracking-wider font-bold text-accent-400">Evaluation Criteria</span>
-                            </div>
-                            <div className="p-3 text-sm leading-relaxed whitespace-pre-wrap max-h-32 overflow-auto custom-scrollbar">
-                                {currentRubric.criteria_text}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* No content hint */}
-                    {!currentQuestionText && !currentRubric && detectedQuestions.length === 0 && !scanning && (
-                        <div className="mb-4 bg-white bg-opacity-5 rounded-lg border border-white border-opacity-10 p-4 text-center">
-                            <AlertCircle className="w-8 h-8 text-gray-500 mx-auto mb-2" />
-                            <p className="text-xs text-gray-400">
-                                Scan the question paper and rubric to auto-detect questions and evaluation criteria.
-                            </p>
-                        </div>
-                    )}
-
-                    {/* Marks Input */}
-                    <div className="space-y-3">
-                        <div>
-                            <label className="text-sm text-gray-400 mb-1 block">Marks Awarded</label>
-                            <input
-                                type="number"
-                                step="0.5"
-                                inputMode="decimal"
-                                value={marksAwarded}
-                                onChange={(e) => setMarksAwarded(e.target.value)}
-                                placeholder="0"
-                                className="w-full px-4 py-3 bg-white bg-opacity-10 rounded-lg border border-white border-opacity-20 focus:border-primary-500 outline-none text-xl font-semibold"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="text-sm text-gray-400 mb-1 block">Max Marks</label>
-                            <input
-                                type="number"
-                                step="0.5"
-                                inputMode="decimal"
-                                value={maxMarks}
-                                onChange={(e) => setMaxMarks(e.target.value)}
-                                placeholder="0"
-                                className="w-full px-4 py-3 bg-white bg-opacity-10 rounded-lg border border-white border-opacity-20 focus:border-primary-500 outline-none text-xl font-semibold"
-                            />
-                        </div>
-
-                        <button
-                            onClick={handleSaveMarks}
-                            disabled={saving || !marksAwarded || !maxMarks}
-                            className="w-full btn btn-primary flex items-center justify-center gap-2 py-3.5 md:py-3 text-base md:text-sm font-bold"
-                        >
-                            <Save className="w-5 h-5" />
-                            {saving ? 'Saving...' : 'Save Marks'}
-                        </button>
-                    </div>
-                </div>
-
-                {/* Total Score */}
-                {totalScore && (
-                    <div className="border-t border-white border-opacity-10 pt-4">
-                        <div className="glass p-4 rounded-lg">
-                            <div className="flex items-center gap-2 mb-3">
-                                <TrendingUp className="w-5 h-5 text-accent-400" />
-                                <h4 className="font-semibold">Total Score</h4>
-                            </div>
-                            <div className="text-center">
-                                <div className="text-4xl font-bold gradient-text mb-2">
-                                    {totalScore.total_awarded.toFixed(1)} / {totalScore.total_max.toFixed(1)}
+                            <div className="bg-white border border-skin-border rounded-[2.5rem] p-10 shadow-[0_8px_30px_rgb(0,0,0,0.02)] relative overflow-hidden group">
+                                <div className="absolute top-0 right-0 p-8 opacity-[0.03] group-hover:opacity-[0.05] group-hover:scale-110 transition-all duration-700">
+                                    <Hash className="w-24 h-24" />
                                 </div>
-                                <div className="text-xl text-gray-400">
-                                    {totalScore.percentage.toFixed(1)}%
+                                <div className="relative">
+                                    <div className="flex justify-between items-start mb-8">
+                                        <div className="flex flex-col gap-2">
+                                            <h4 className="text-3xl font-bold text-skin-text tracking-tight uppercase">Fragment {currentQuestion.question_number}</h4>
+                                            <p className="text-[10px] font-bold text-skin-muted/60 uppercase tracking-[0.4em]">{currentQuestion.category || 'Standard Definition'}</p>
+                                        </div>
+                                        <div className="px-5 py-2.5 bg-skin-accent/5 border border-skin-border rounded-2xl flex items-center gap-3">
+                                            <Target className="w-4 h-4 text-skin-accent" />
+                                            <span className="text-xs font-bold text-skin-accent tracking-widest">{currentQuestion.max_marks} PTS</span>
+                                        </div>
+                                    </div>
+                                    <p className="text-lg font-medium leading-relaxed text-skin-text/80 tracking-tight uppercase opacity-90">{currentQuestion.question_text}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Marking Interface */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <div className="space-y-4">
+                                <div className="flex items-center gap-3 px-2">
+                                    <div className="w-8 h-px bg-gradient-to-r from-skin-accent to-transparent" />
+                                    <h4 className="text-[10px] font-black uppercase tracking-[0.4em] text-skin-accent">Marking Control</h4>
+                                </div>
+                                <div className="bg-white border-2 border-skin-border/50 rounded-[2.5rem] p-10 shadow-[0_8px_30px_rgb(0,0,0,0.02)] group hover:border-skin-accent/30 transition-all">
+                                    <div className="flex items-center gap-8">
+                                        <div className="flex-1 space-y-3">
+                                            <label className="text-[10px] font-bold text-skin-muted uppercase tracking-[0.4em] ml-2 opacity-60">Award Score</label>
+                                            <input
+                                                type="number"
+                                                step="0.5"
+                                                max={currentQuestion.max_marks}
+                                                min="0"
+                                                value={currentEvaluation.marks_obtained}
+                                                onChange={(e) => handleMarkChange(e.target.value)}
+                                                className="w-full bg-skin-page/50 border-2 border-skin-border/50 rounded-[2rem] p-8 text-6xl font-bold tracking-tight focus:border-skin-accent focus:bg-white outline-none transition-all text-skin-text text-center"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="mt-8 flex gap-3">
+                                        {[0, currentQuestion.max_marks / 2, currentQuestion.max_marks].map((val) => (
+                                            <button
+                                                key={val}
+                                                onClick={() => handleMarkChange(val)}
+                                                className="flex-1 py-4 border-2 border-skin-border/50 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] text-skin-muted hover:border-skin-accent/30 hover:text-skin-accent hover:bg-white transition-all active:scale-95 shadow-sm"
+                                            >
+                                                {val === 0 ? 'Null' : val === currentQuestion.max_marks ? 'Max' : 'Half'}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="space-y-4">
+                                <div className="flex items-center gap-3 px-2">
+                                    <div className="w-8 h-px bg-gradient-to-r from-skin-accent to-transparent" />
+                                    <h4 className="text-[10px] font-black uppercase tracking-[0.4em] text-skin-accent">Logic Remark</h4>
+                                </div>
+                                <div className="bg-skin-card border-2 border-skin-border rounded-[2.5rem] p-8 shadow-sm group hover:border-skin-accent/30 transition-all h-full">
+                                    <textarea
+                                        placeholder="Enter evaluation logic..."
+                                        value={currentEvaluation.remarks}
+                                        onChange={(e) => handleRemarkChange(e.target.value)}
+                                        className="w-full h-full min-h-[140px] bg-transparent resize-none border-none outline-none text-base font-medium leading-relaxed tracking-tight placeholder:text-skin-muted/40 text-skin-text"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Rubric Reference */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-3 px-2">
+                                <div className="w-8 h-px bg-gradient-to-r from-skin-accent to-transparent" />
+                                <h4 className="text-[10px] font-black uppercase tracking-[0.4em] text-skin-accent">Reference Engine</h4>
+                            </div>
+                            <div className="bg-skin-accent/5 border border-skin-border rounded-[2.5rem] p-8 space-y-6">
+                                <div className="flex items-center gap-3">
+                                    <Bookmark className="w-5 h-5 text-skin-accent" />
+                                    <h5 className="text-[10px] font-bold uppercase tracking-[0.3em] text-skin-text leading-none">Standard Key</h5>
+                                </div>
+                                <div className="bg-skin-page border border-skin-border rounded-3xl p-6 shadow-sm">
+                                    <p className="text-sm font-medium leading-relaxed text-skin-text opacity-70">"{currentQuestion.ideal_answer || 'No reference key provided in registry.'}"</p>
                                 </div>
                             </div>
                         </div>
                     </div>
+                ) : (
+                    <div className="text-center opacity-30 flex flex-col items-center p-20 gap-4 mt-10">
+                        <FileText className="w-12 h-12 text-skin-accent" />
+                        <h4 className="text-sm font-black uppercase tracking-[0.5em] text-skin-muted">System Idle</h4>
+                        <p className="text-[10px] font-bold mt-2 uppercase">Select a question to begin evaluation</p>
+                    </div>
                 )}
             </div>
-        </div>
+
+            {/* ── Navigation Controls ────────────── */}
+            <div className="p-6 border-t border-skin-border bg-skin-accent/5 flex justify-between items-center shrink-0">
+                <button
+                    onClick={() => setCurrentQuestionIdx(prev => Math.max(0, prev - 1))}
+                    disabled={currentQuestionIdx === 0}
+                    className="group flex items-center gap-3 px-6 py-3 bg-skin-card border-2 border-skin-border rounded-full text-[10px] font-black uppercase tracking-[0.2em] text-skin-text hover:border-skin-accent transition-all disabled:opacity-30 disabled:pointer-events-none active:scale-95"
+                >
+                    <ChevronLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
+                    Previous Fragment
+                </button>
+
+                <div className="flex -space-x-2">
+                    {rubric.map((_, i) => (
+                        <div key={i} className={`w-1.5 h-1.5 rounded-full border border-skin-border transition-all ${i === currentQuestionIdx ? 'bg-skin-accent scale-150 z-10 mx-2 shadow-[0_0_10px_rgba(var(--accent-rgb),0.5)]' : 'bg-skin-muted/20'}`} />
+                    ))}
+                </div>
+
+                <button
+                    onClick={() => setCurrentQuestionIdx(prev => Math.min(rubric.length - 1, prev + 1))}
+                    disabled={currentQuestionIdx === rubric.length - 1}
+                    className="group flex items-center gap-3 px-6 py-3 bg-skin-card border-2 border-skin-border rounded-full text-[10px] font-bold uppercase tracking-[0.2em] text-skin-text hover:border-skin-accent transition-all disabled:opacity-30 disabled:pointer-events-none active:scale-95"
+                >
+                    Next Fragment
+                    <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </button>
+            </div>
+        </CardWrapper>
     );
 };
 

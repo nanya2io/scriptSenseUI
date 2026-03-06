@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, Save, Eye, FileText, Sparkles, Users, ChevronDown } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Save, Eye, FileText, Sparkles, Users, ChevronDown, CheckCircle, Clock } from 'lucide-react';
+import PageTemplate from '../components/PageTemplate';
+import CardWrapper from '../components/CardWrapper';
 import PDFViewer from '../components/PDFViewer';
 import TranscriptionPanel from '../components/TranscriptionPanel';
 import GradingPanel from '../components/GradingPanel';
@@ -27,7 +29,6 @@ const EvaluationPage = () => {
     const [showStudentList, setShowStudentList] = useState(false);
     const [gradingProgress, setGradingProgress] = useState({ total: 0, graded: 0 });
 
-    // Warn on browser close/refresh if there are unmarked questions
     useEffect(() => {
         const handleBeforeUnload = (e) => {
             const unmarked = gradingProgress.total - gradingProgress.graded;
@@ -48,7 +49,6 @@ const EvaluationPage = () => {
             );
             if (!confirmed) return;
         }
-        // Return to teacher dashboard if came from there, otherwise home
         const from = sessionStorage.getItem('evaluateFrom') || '/teacher';
         sessionStorage.removeItem('evaluateFrom');
         navigate(from);
@@ -113,168 +113,182 @@ const EvaluationPage = () => {
     };
 
     return (
-        <div className="min-h-screen p-2 md:p-6 flex flex-col">
-            {/* Header */}
-            <header className="mb-2 md:mb-6 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2 md:gap-4">
-                    <button
-                        onClick={handleExit}
-                        className="btn btn-ghost p-2 md:p-3"
-                    >
-                        <ArrowLeft className="w-5 h-5" />
-                    </button>
-                    <div className="relative">
+        <PageTemplate>
+            <div className="max-w-[1600px] mx-auto h-[calc(100vh-140px)] flex flex-col gap-6 overflow-hidden">
+                {/* ── Workspace Header ────────────────── */}
+                <header className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shrink-0 px-1">
+                    <div className="flex items-center gap-6">
                         <button
-                            onClick={() => setShowStudentList(!showStudentList)}
-                            className="flex items-center gap-1.5 md:gap-2 hover:bg-white/5 p-1 rounded-lg transition-colors group"
+                            onClick={handleExit}
+                            className="p-4 bg-skin-card border border-skin-border text-skin-muted hover:text-skin-accent hover:border-skin-accent rounded-2xl shadow-sm transition-all active:scale-95 group"
                         >
-                            <h1 className="text-lg md:text-2xl font-bold gradient-text truncate max-w-[150px] md:max-w-none">
-                                {answerSheet?.student_name || 'Loading...'}
-                            </h1>
-                            <ChevronDown className={`w-4 h-4 md:w-5 h-5 text-gray-400 group-hover:text-white transition-transform ${showStudentList ? 'rotate-180' : ''}`} />
+                            <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
                         </button>
 
-                        {showStudentList && (
-                            <>
-                                <div
-                                    className="fixed inset-0 z-10"
-                                    onClick={() => setShowStudentList(false)}
-                                />
-                                <div className="absolute top-full left-0 mt-2 w-64 glass shadow-2xl rounded-xl border border-white/10 overflow-hidden z-20 animate-in fade-in slide-in-from-top-2 duration-200">
-                                    <div className="p-2 border-b border-white/5 bg-white/5">
-                                        <p className="text-[10px] uppercase tracking-wider text-gray-500 font-bold px-2">Other Students</p>
-                                    </div>
-                                    <div className="max-h-64 overflow-y-auto custom-scrollbar">
-                                        {subjectStudents.map(student => (
-                                            <button
-                                                key={student.id}
-                                                onClick={() => {
-                                                    setShowStudentList(false);
-                                                    if (student.id !== parseInt(answersheetId)) {
-                                                        navigate(`/evaluate/${student.id}`);
-                                                    }
-                                                }}
-                                                className={`w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-primary-500/20 transition-colors text-left ${student.id === parseInt(answersheetId) ? 'bg-primary-500/10' : ''}`}
-                                            >
-                                                <div className="min-w-0">
-                                                    <p className={`text-sm font-medium truncate ${student.id === parseInt(answersheetId) ? 'text-primary-400' : 'text-gray-200'}`}>
-                                                        {student.name}
-                                                    </p>
-                                                    <p className="text-[10px] text-gray-500">Roll: {student.roll_number || 'N/A'}</p>
-                                                </div>
-                                                <div className={`w-2 h-2 rounded-full ${student.status === 'evaluated' ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]' : 'bg-yellow-500 shadow-[0_0_8px_rgba(234,179,8,0.5)]'}`} />
-                                            </button>
-                                        ))}
-                                    </div>
+                        <div className="relative">
+                            <button
+                                onClick={() => setShowStudentList(!showStudentList)}
+                                className="flex flex-col group text-left outline-none"
+                            >
+                                <div className="flex items-center gap-2 mb-1">
+                                    <h1 className="text-3xl font-bold text-skin-text tracking-tighter group-hover:text-skin-accent transition-colors uppercase">
+                                        {answerSheet?.student_name || 'Loading Answer Sheet...'}
+                                    </h1>
+                                    <ChevronDown className={`w-6 h-6 text-skin-muted transition-transform duration-300 ${showStudentList ? 'rotate-180 text-skin-accent' : ''}`} />
                                 </div>
-                            </>
-                        )}
-                        <p className="text-[10px] md:text-sm text-gray-400">
-                            Page {currentPage + 1} of {totalPages}
-                        </p>
+                                <div className="flex items-center gap-3">
+                                    <p className="text-[10px] font-bold text-skin-muted/60 uppercase tracking-[0.3em]">
+                                        Roll: {answerSheet?.roll_number || 'N/A'} • Evaluation Mode
+                                    </p>
+                                    <span className="text-[9px] font-bold px-3 py-1 bg-skin-accent/10 text-skin-accent rounded-full border border-skin-accent/20 uppercase tracking-widest leading-none">
+                                        Page {currentPage + 1} / {totalPages}
+                                    </span>
+                                </div>
+                            </button>
+
+                            {/* Tactile Student Switcher */}
+                            {showStudentList && (
+                                <>
+                                    <div className="fixed inset-0 z-40 bg-transparent" onClick={() => setShowStudentList(false)} />
+                                    <div className="absolute top-full left-0 mt-4 w-72 bg-skin-card border border-skin-border shadow-2xl rounded-[2rem] overflow-hidden z-50 animate-in fade-in slide-in-from-top-4 duration-300 backdrop-blur-xl">
+                                        <div className="p-4 bg-skin-accent/5 border-b border-skin-border">
+                                            <p className="text-[9px] font-bold text-skin-accent uppercase tracking-widest px-2">Student List</p>
+                                        </div>
+                                        <div className="max-h-80 overflow-y-auto custom-scrollbar p-2">
+                                            {subjectStudents.map(student => (
+                                                <button
+                                                    key={student.id}
+                                                    onClick={() => {
+                                                        setShowStudentList(false);
+                                                        if (student.id !== parseInt(answersheetId)) {
+                                                            navigate(`/evaluate/${student.id}`);
+                                                        }
+                                                    }}
+                                                    className={`w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl transition-all group ${student.id === parseInt(answersheetId) ? 'bg-skin-accent text-skin-page' : 'hover:bg-skin-accent/5'}`}
+                                                >
+                                                    <div className="min-w-0">
+                                                        <p className={`text-sm font-bold truncate leading-tight ${student.id === parseInt(answersheetId) ? 'text-skin-page' : 'text-skin-text'}`}>
+                                                            {student.name}
+                                                        </p>
+                                                        <p className={`text-[9px] font-bold uppercase tracking-widest mt-1 ${student.id === parseInt(answersheetId) ? 'opacity-70' : 'text-skin-muted'}`}>
+                                                            Roll: {student.roll_number || 'N/A'}
+                                                        </p>
+                                                    </div>
+                                                    {student.status === 'evaluated' ? (
+                                                        <CheckCircle className={`w-4 h-4 ${student.id === parseInt(answersheetId) ? 'text-skin-page' : 'text-emerald-500'}`} />
+                                                    ) : (
+                                                        <Clock className={`w-4 h-4 opacity-30 ${student.id === parseInt(answersheetId) ? 'text-skin-page' : 'text-skin-muted'}`} />
+                                                    )}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="flex gap-2 p-2 bg-white border border-skin-border rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.02)]">
+                        <button
+                            onClick={() => handlePageChange('prev')}
+                            disabled={currentPage === 0}
+                            className="p-3 text-skin-muted hover:text-skin-accent hover:bg-skin-accent/5 disabled:opacity-20 rounded-2xl transition-all active:scale-95"
+                        >
+                            <ChevronLeft className="w-6 h-6" />
+                        </button>
+                        <div className="w-px h-6 bg-skin-border my-auto opacity-50" />
+                        <button
+                            onClick={() => handlePageChange('next')}
+                            disabled={currentPage >= totalPages - 1}
+                            className="p-3 text-skin-muted hover:text-skin-accent hover:bg-skin-accent/5 disabled:opacity-20 rounded-2xl transition-all active:scale-95"
+                        >
+                            <ChevronRight className="w-6 h-6" />
+                        </button>
+                    </div>
+                </header>
+
+                {/* ── Mobile View Tabs ────────────────── */}
+                <div className="flex lg:hidden bg-skin-card p-1.5 rounded-2xl border border-skin-border shrink-0">
+                    {[
+                        { id: 'pdf', label: 'Script', icon: Eye },
+                        { id: 'transcription', label: 'Transcription', icon: Sparkles },
+                        { id: 'grading', label: 'Grading', icon: FileText }
+                    ].map((tab) => (
+                        <button
+                            key={tab.id}
+                            onClick={() => setActiveTab(tab.id)}
+                            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === tab.id
+                                ? 'bg-skin-accent text-skin-page shadow-lg shadow-skin-accent/20'
+                                : 'text-skin-muted hover:text-skin-text hover:bg-skin-accent/5'
+                                }`}
+                        >
+                            <tab.icon className="w-4 h-4" />
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+
+                {/* ── Main Workspace Panels ─────────────── */}
+                <div className="flex-1 flex flex-col lg:flex-row gap-6 min-h-0 overflow-hidden 2xl:gap-8">
+                    {/* Panel 1: Archive Viewer (PDF) */}
+                    <div className={`${activeTab === 'pdf' ? 'block' : 'hidden lg:block'} lg:w-[420px] 2xl:w-[500px] flex-none h-full overflow-hidden animate-in fade-in slide-in-from-left-4 duration-500`}>
+                        <PDFViewer
+                            answersheetId={answersheetId}
+                            currentPage={currentPage}
+                            onPageSelect={setCurrentPage}
+                            onRegionSelect={handleRegionSelect}
+                        />
+                    </div>
+
+                    {/* Panel 2: Intelligent Feed (AI) */}
+                    <div className={`${activeTab === 'transcription' ? 'block' : 'hidden lg:block'} flex-1 min-w-0 h-full overflow-hidden animate-in fade-in duration-700`}>
+                        <TranscriptionPanel
+                            answersheetId={answersheetId}
+                            page={currentPage}
+                            region={selectedRegion}
+                            onTranscriptionComplete={setTranscription}
+                        />
+                    </div>
+
+                    {/* Panel 3: Ledger Interface (Grading) */}
+                    <div className={`${activeTab === 'grading' ? 'block' : 'hidden lg:block'} lg:w-[380px] 2xl:w-[420px] flex-none h-full overflow-hidden animate-in fade-in slide-in-from-right-4 duration-500`}>
+                        <GradingPanel
+                            answersheetId={answersheetId}
+                            answerSheet={answerSheet}
+                            questionPapers={questionPapers}
+                            rubrics={rubrics}
+                            onViewQuestionPaper={() => setShowQuestionPaper(true)}
+                            onViewRubric={() => setShowRubric(true)}
+                            onGradingProgress={setGradingProgress}
+                        />
                     </div>
                 </div>
 
-                <div className="flex gap-1">
-                    <button
-                        onClick={() => handlePageChange('prev')}
-                        disabled={currentPage === 0}
-                        className="btn btn-ghost p-2"
-                    >
-                        <ChevronLeft className="w-5 h-5" />
-                    </button>
-                    <button
-                        onClick={() => handlePageChange('next')}
-                        disabled={currentPage >= totalPages - 1}
-                        className="btn btn-ghost p-2"
-                    >
-                        <ChevronRight className="w-5 h-5" />
-                    </button>
-                </div>
-            </header>
+                {/* ── Asset Overlays ─────────────────── */}
+                {showQuestionPaper && questionPapers.length > 0 && (
+                    <DocumentModal
+                        file={questionPapers[0]}
+                        onClose={() => setShowQuestionPaper(false)}
+                        title="Question Paper"
+                    />
+                )}
 
-            {/* Mobile Tab Switcher */}
-            <div className="flex lg:hidden glass mb-4 p-1">
-                {[
-                    { id: 'pdf', label: 'Script', icon: Eye },
-                    { id: 'transcription', label: 'AI Review', icon: Sparkles },
-                    { id: 'grading', label: 'Grading', icon: FileText }
-                ].map((tab) => (
-                    <button
-                        key={tab.id}
-                        onClick={() => setActiveTab(tab.id)}
-                        className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-all ${activeTab === tab.id
-                            ? 'bg-primary-500 text-white shadow-lg'
-                            : 'text-gray-400 hover:text-white'
-                            }`}
-                    >
-                        <tab.icon className="w-4 h-4" />
-                        {tab.label}
-                    </button>
-                ))}
+                {showRubric && rubrics.length > 0 && (
+                    <DocumentModal
+                        file={rubrics[0]}
+                        onClose={() => setShowRubric(false)}
+                        title="Rubric"
+                    />
+                )}
+
+                {zoomImageUrl && (
+                    <ZoomModal
+                        imageUrl={zoomImageUrl}
+                        onClose={() => setZoomImageUrl(null)}
+                    />
+                )}
             </div>
-
-            {/* Main Content - Fixed Layout */}
-            <div className="flex-1 flex flex-col lg:flex-row gap-4 md:gap-6 min-h-0 overflow-hidden lg:h-[calc(100vh-180px)]">
-                {/* Left Panel - PDF Viewer (Fixed Width) */}
-                <div className={`${activeTab === 'pdf' ? 'block' : 'hidden lg:block'} lg:w-[400px] lg:flex-none h-full overflow-hidden`}>
-                    <PDFViewer
-                        answersheetId={answersheetId}
-                        currentPage={currentPage}
-                        onPageSelect={setCurrentPage}
-                        onRegionSelect={handleRegionSelect}
-                    />
-                </div>
-
-                {/* Center Panel - Transcription (Flexible) */}
-                <div className={`${activeTab === 'transcription' ? 'block' : 'hidden lg:block'} flex-1 min-w-0 h-full overflow-hidden`}>
-                    <TranscriptionPanel
-                        answersheetId={answersheetId}
-                        page={currentPage}
-                        region={selectedRegion}
-                        onTranscriptionComplete={setTranscription}
-                    />
-                </div>
-
-                {/* Right Panel - Grading (Fixed Width) */}
-                <div className={`${activeTab === 'grading' ? 'block' : 'hidden lg:block'} lg:w-[350px] lg:flex-none h-full overflow-hidden`}>
-                    <GradingPanel
-                        answersheetId={answersheetId}
-                        answerSheet={answerSheet}
-                        questionPapers={questionPapers}
-                        rubrics={rubrics}
-                        onViewQuestionPaper={() => setShowQuestionPaper(true)}
-                        onViewRubric={() => setShowRubric(true)}
-                        onGradingProgress={setGradingProgress}
-                    />
-                </div>
-            </div>
-
-            {/* Modals */}
-            {showQuestionPaper && questionPapers.length > 0 && (
-                <DocumentModal
-                    file={questionPapers[0]}
-                    onClose={() => setShowQuestionPaper(false)}
-                    title="Question Paper"
-                />
-            )}
-
-            {showRubric && rubrics.length > 0 && (
-                <DocumentModal
-                    file={rubrics[0]}
-                    onClose={() => setShowRubric(false)}
-                    title="Evaluation Rubric"
-                />
-            )}
-
-            {/* Zoom Modal */}
-            {zoomImageUrl && (
-                <ZoomModal
-                    imageUrl={zoomImageUrl}
-                    onClose={() => setZoomImageUrl(null)}
-                />
-            )}
-        </div>
+        </PageTemplate>
     );
 };
 

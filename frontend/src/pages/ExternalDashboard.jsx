@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-    BookOpen, FileText, LogOut,
-    AlertCircle, X, Send, EyeOff
+    BookOpen, FileText,
+    AlertCircle, X, EyeOff, Shield, Clock, CheckCircle2, Search, ChevronRight
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getExternalSubjects, getExternalScripts } from '../services/api';
+import PageTemplate from '../components/PageTemplate';
+import CardWrapper from '../components/CardWrapper';
 
 const STATUS_BADGE = {
     FIRST_DONE: { label: 'Ready for 2nd Eval', color: 'bg-yellow-900/50 text-yellow-300 border-yellow-700/50' },
@@ -15,211 +17,158 @@ const STATUS_BADGE = {
 export default function ExternalDashboard() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
-
-    const [subjects, setSubjects] = useState([]);
-    const [selectedSubject, setSelectedSubject] = useState(null);
-    const [scripts, setScripts] = useState([]);
+    const [data, setData] = useState({ modules: [] });
     const [loading, setLoading] = useState(true);
-    const [scriptsLoading, setScriptsLoading] = useState(false);
     const [error, setError] = useState('');
+    const [searchQuery, setSearchQuery] = useState('');
 
     useEffect(() => {
-        loadSubjects();
+        loadData();
     }, []);
 
-    const loadSubjects = async () => {
+    const loadData = async () => {
         setLoading(true);
         try {
-            const data = await getExternalSubjects(user?.id);
-            setSubjects(data.subjects || []);
+            const res = await getExternalSubjects(user.id);
+            setData(res);
         } catch (err) {
-            setError(err.response?.data?.error || 'Failed to load subjects');
+            setError(err.response?.data?.error || 'Failed to load dashboard data');
         } finally {
             setLoading(false);
         }
     };
 
-    const selectSubject = async (subject) => {
-        setSelectedSubject(subject);
-        setScriptsLoading(true);
-        setScripts([]);
-        try {
-            const data = await getExternalScripts(subject.id, user?.id);
-            setScripts(data.scripts || []);
-        } catch (err) {
-            setError(err.response?.data?.error || 'Failed to load scripts');
-        } finally {
-            setScriptsLoading(false);
-        }
-    };
+    const modules = data.subjects || data.modules || [];
 
-    const handleLogout = () => {
-        logout();
-        navigate('/login');
-    };
+    // Stats calculation
+    const totalScripts = modules.reduce((acc, m) => acc + (m.scripts?.length || 0), 0);
+    const pendingScripts = modules.reduce((acc, m) =>
+        acc + (m.scripts?.filter(s => s.status === 'Pending Second Evaluation').length || 0), 0
+    );
+    const completedScripts = modules.reduce((acc, m) =>
+        acc + (m.scripts?.filter(s => s.status === 'Completed').length || 0), 0
+    );
 
-    const badge = (status) => {
-        const b = STATUS_BADGE[status] || { label: status, color: 'bg-gray-800 text-gray-300 border-gray-700' };
-        return (
-            <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${b.color}`}>
-                {b.label}
-            </span>
-        );
-    };
+    const filteredModules = modules.filter(m =>
+        m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        m.class_name?.toLowerCase().includes(searchQuery.toLowerCase())
+    );
 
     return (
-        <div className="min-h-screen bg-gray-950 text-white">
-            {/* Header */}
-            <header className="bg-gray-900 border-b border-gray-800 px-6 py-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 bg-purple-600 rounded-lg flex items-center justify-center">
-                        <EyeOff className="w-5 h-5 text-white" />
+        <PageTemplate>
+            <div className="space-y-8 pb-10">
+
+                {/* ── External Review Hero ───────────────────── */}
+                <CardWrapper className="relative overflow-hidden border border-skin-border bg-white p-12 group shadow-[0_20px_50px_rgba(0,0,0,0.02)]">
+                    <div className="absolute top-0 right-0 -m-20 w-80 h-80 bg-indigo-500/10 rounded-full blur-[100px] pointer-events-none group-hover:bg-indigo-500/15 transition-all duration-1000" />
+
+                    <div className="relative z-10 space-y-4">
+                        <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/20 rounded-full px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-indigo-500">
+                            External Evaluator Dashboard
+                        </div>
+                        <h2 className="text-4xl md:text-5xl font-bold text-skin-text tracking-tighter mb-4">
+                            Independent <span className="text-indigo-500">Marking</span>
+                        </h2>
+                        <p className="text-skin-muted max-w-lg font-medium text-sm leading-relaxed">
+                            Providing independent evaluation for {modules.length} subjects to ensure academic integrity.
+                        </p>
                     </div>
-                    <div>
-                        <h1 className="font-bold text-white">External Evaluator Dashboard</h1>
-                        <p className="text-xs text-gray-400">{user?.name} · Second Evaluator · Independent Marking</p>
+
+                    <div className="absolute right-12 top-1/2 -translate-y-1/2 hidden lg:flex gap-6">
+                        <div className="bg-skin-card p-6 rounded-[2.5rem] shadow-sm border border-skin-border w-44">
+                            <Clock className="w-6 h-6 text-orange-400 mb-3" />
+                            <p className="text-3xl font-bold text-skin-text tracking-tighter">{pendingScripts}</p>
+                            <p className="text-[10px] text-skin-muted font-bold uppercase tracking-[0.35em] opacity-50">Awaiting Review</p>
+                        </div>
+                        <div className="bg-indigo-500 p-6 rounded-[2.5rem] shadow-lg w-44 translate-y-10">
+                            <CheckCircle2 className="w-6 h-6 text-skin-page mb-3" />
+                            <p className="text-3xl font-bold text-skin-page tracking-tighter">{completedScripts}</p>
+                            <p className="text-[10px] text-skin-page/80 font-bold uppercase tracking-[0.35em]">Audits Finalized</p>
+                        </div>
                     </div>
-                </div>
-                <div className="flex items-center gap-3">
-                    <button
-                        onClick={() => navigate('/teacher')}
-                        className="text-sm text-blue-400 hover:text-blue-300 transition-colors"
-                    >
-                        Teacher View →
-                    </button>
-                    <button
-                        onClick={handleLogout}
-                        className="flex items-center gap-2 text-sm text-gray-400 hover:text-red-400 transition-colors"
-                    >
-                        <LogOut className="w-4 h-4" />
-                        Logout
-                    </button>
-                </div>
-            </header>
+                </CardWrapper>
 
-            {/* Blind evaluation notice */}
-            <div className="bg-purple-950/40 border-b border-purple-800/30 px-6 py-2 flex items-center gap-2 text-purple-300 text-xs">
-                <EyeOff className="w-3.5 h-3.5" />
-                Blind evaluation mode — first evaluator marks are not visible to ensure independent assessment.
-            </div>
+                {error && (
+                    <div className="flex items-center gap-2 bg-red-500/10 border border-red-200 rounded-xl px-4 py-3 text-red-600 text-sm font-medium">
+                        <AlertCircle className="w-4 h-4" />
+                        {error}
+                        <button onClick={() => setError('')} className="ml-auto hover:text-red-800">✕</button>
+                    </div>
+                )}
 
-            {error && (
-                <div className="mx-6 mt-4 flex items-center gap-2 bg-red-900/40 border border-red-700/50 rounded-lg px-4 py-3 text-red-300 text-sm">
-                    <AlertCircle className="w-4 h-4" />
-                    {error}
-                    <button onClick={() => setError('')} className="ml-auto"><X className="w-4 h-4" /></button>
-                </div>
-            )}
+                {loading ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {[1, 2, 4].map(i => (
+                            <CardWrapper key={i} className="h-64 animate-pulse bg-skin-card/50" />
+                        ))}
+                    </div>
+                ) : filteredModules.length === 0 ? (
+                    <CardWrapper className="h-64 flex flex-col items-center justify-center text-center opacity-40">
+                        <Search className="w-12 h-12 mb-4" />
+                        <p className="font-bold">No matching modules found.</p>
+                    </CardWrapper>
+                ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {filteredModules.map(module => {
+                            const mPending = module.scripts?.filter(s => s.status === 'Pending Second Evaluation').length || 0;
+                            const mTotal = module.scripts?.length || 0;
+                            const isDone = mPending === 0 && mTotal > 0;
 
-            <div className="max-w-6xl mx-auto px-6 py-8 flex gap-6">
-                {/* Subject List */}
-                <div className="w-72 flex-shrink-0">
-                    <h2 className="font-semibold text-gray-300 text-sm uppercase tracking-wider mb-3">
-                        Assigned Subjects
-                    </h2>
-                    {loading ? (
-                        <p className="text-gray-500 text-sm">Loading...</p>
-                    ) : subjects.length === 0 ? (
-                        <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 text-center">
-                            <BookOpen className="w-8 h-8 text-gray-600 mx-auto mb-2" />
-                            <p className="text-gray-500 text-sm">No subjects assigned yet.</p>
-                            <p className="text-gray-600 text-xs mt-1">Subjects appear here once first evaluation is complete.</p>
-                        </div>
-                    ) : (
-                        <div className="space-y-2">
-                            {subjects.map(s => (
-                                <button
-                                    key={s.id}
-                                    onClick={() => selectSubject(s)}
-                                    className={`w-full text-left bg-gray-900 border rounded-xl p-4 transition-all ${selectedSubject?.id === s.id
-                                        ? 'border-purple-500 bg-purple-950/30'
-                                        : 'border-gray-800 hover:border-gray-600'
-                                        }`}
-                                >
-                                    <p className="font-medium text-white text-sm">{s.name}</p>
-                                    <p className="text-xs text-gray-400 mt-0.5">{s.academic_year}</p>
-                                    <div className="flex gap-3 mt-2 text-xs text-gray-400">
-                                        <span>⏳ {s.stats?.ready_for_evaluation || 0} pending</span>
-                                        <span>✅ {s.stats?.completed || 0} done</span>
-                                    </div>
-                                </button>
-                            ))}
-                        </div>
-                    )}
-                </div>
-
-                {/* Scripts Panel */}
-                <div className="flex-1">
-                    {!selectedSubject ? (
-                        <div className="bg-gray-900 border border-gray-800 rounded-xl p-12 text-center">
-                            <FileText className="w-12 h-12 text-gray-700 mx-auto mb-3" />
-                            <p className="text-gray-500">Select a subject to view scripts</p>
-                            <p className="text-gray-600 text-xs mt-1">Only scripts with completed first evaluation are shown</p>
-                        </div>
-                    ) : (
-                        <div className="bg-gray-900 border border-gray-800 rounded-xl">
-                            <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
-                                <div>
-                                    <h3 className="font-semibold text-white">{selectedSubject.name}</h3>
-                                    <p className="text-xs text-gray-400">{selectedSubject.academic_year} · Scripts ready for 2nd evaluation</p>
-                                </div>
-                                <span className="text-sm text-gray-400">{scripts.length} scripts</span>
-                            </div>
-
-                            {scriptsLoading ? (
-                                <div className="p-8 text-center text-gray-500">Loading scripts...</div>
-                            ) : scripts.length === 0 ? (
-                                <div className="p-8 text-center text-gray-500">
-                                    No scripts ready for second evaluation yet.
-                                </div>
-                            ) : (
-                                <div className="divide-y divide-gray-800">
-                                    {scripts.map(script => (
-                                        <div key={script.id} className="px-5 py-4 flex items-center justify-between hover:bg-gray-800/30 transition-colors">
+                            return (
+                                <CardWrapper key={module.id} className="p-0 overflow-hidden group hover:shadow-lg transition-all border border-skin-border bg-skin-card rounded-[3rem]">
+                                    <div className="p-8">
+                                        <div className="flex justify-between items-start mb-6">
                                             <div>
-                                                <p className="font-medium text-white text-sm">{script.student_name}</p>
-                                                <div className="flex items-center gap-3 mt-1">
-                                                    {script.roll_number && (
-                                                        <span className="text-xs text-gray-400">Roll: {script.roll_number}</span>
-                                                    )}
-                                                    {badge(script.status)}
-                                                    {/* teacher_marks intentionally NOT shown */}
-                                                    {script.external_marks !== null && script.external_marks !== undefined && (
-                                                        <span className="text-xs text-purple-300 font-medium">
-                                                            My marks: {script.external_marks}
-                                                        </span>
-                                                    )}
-                                                    {script.final_marks !== null && script.final_marks !== undefined && (
-                                                        <span className="text-xs text-green-300 font-medium">
-                                                            Final: {script.final_marks}
-                                                        </span>
-                                                    )}
+                                                <h4 className="text-xl font-bold text-skin-text leading-tight group-hover:text-indigo-500 transition-colors uppercase tracking-tight">{module.name}</h4>
+                                                <p className="text-[10px] text-skin-muted font-bold uppercase tracking-[0.2em] mt-1 opacity-60">
+                                                    {module.class_name || 'All Batches'} • {module.academic_year}
+                                                </p>
+                                            </div>
+                                            <div className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest border ${isDone ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 'bg-indigo-500/10 text-indigo-500 border-indigo-500/20'
+                                                }`}>
+                                                {isDone ? 'Reviewed' : `${mPending} Pending`}
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-4 mb-8">
+                                            <div className="flex justify-between text-[10px] font-bold text-skin-muted uppercase tracking-[0.2em] opacity-60">
+                                                <span>Review Progress</span>
+                                                <span>{mTotal - mPending}/{mTotal} Scripts</span>
+                                            </div>
+                                            <div className="h-3 bg-skin-page rounded-full overflow-hidden border border-skin-border/50 p-0.5">
+                                                <div
+                                                    className="h-full bg-gradient-to-r from-indigo-500 to-indigo-400 rounded-full transition-all duration-1000 ease-out shadow-[0_0_15px_rgba(79,70,229,0.2)]"
+                                                    style={{ width: `${mTotal > 0 ? ((mTotal - mPending) / mTotal) * 100 : 0}%` }}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex -space-x-3">
+                                                {[1, 2, 3].map(i => (
+                                                    <div key={i} className="w-9 h-9 rounded-full bg-skin-page border-2 border-skin-border flex items-center justify-center text-[10px] font-bold text-skin-muted group-hover:border-indigo-500/20 transition-colors shadow-sm">
+                                                        {String.fromCharCode(64 + i)}
+                                                    </div>
+                                                ))}
+                                                <div className="w-9 h-9 rounded-full bg-indigo-500/10 border-2 border-skin-border flex items-center justify-center text-[8px] font-bold text-indigo-500 shadow-sm">
+                                                    +{mTotal}
                                                 </div>
                                             </div>
-                                            {script.external_marks !== null && script.external_marks !== undefined ? (
-                                                <span className="flex items-center gap-1.5 bg-green-900/40 text-green-300 border border-green-700/50 text-xs px-3 py-1.5 rounded-lg font-medium">
-                                                    ✓ Evaluated
-                                                </span>
-                                            ) : (
-                                                <button
-                                                    onClick={() => {
-                                                        sessionStorage.setItem('evaluateFrom', '/external');
-                                                        navigate(`/evaluate/${script.id}`);
-                                                    }}
-                                                    className="flex items-center gap-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs px-3 py-1.5 rounded-lg transition-colors"
-                                                >
-                                                    <Send className="w-3 h-3" />
-                                                    Evaluate
-                                                </button>
-                                            )}
+
+                                            <button
+                                                onClick={() => navigate(`/subjects?subjectId=${module.id}`)}
+                                                className="flex items-center gap-2 bg-skin-card border border-skin-border hover:border-indigo-500 hover:text-indigo-500 px-6 py-3 rounded-2xl text-[10px] font-bold uppercase tracking-[0.2em] shadow-sm transition-all active:scale-95"
+                                            >
+                                                Open Audit <ChevronRight className="w-3.5 h-3.5" />
+                                            </button>
                                         </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </div>
+                                    </div>
+                                </CardWrapper>
+                            );
+                        })}
+                    </div>
+                )}
             </div>
-        </div>
+        </PageTemplate>
     );
 }

@@ -193,9 +193,9 @@ const FileUploader = ({ type, onUploadSuccess, questionPaperId, subjectId }) => 
     const clearLogs = () => setDebugLogs([]);
 
     return (
-        <div className="glass p-6 rounded-xl flex flex-col gap-4">
-            <div className="flex justify-between items-center">
-                <h3 className="text-xl font-semibold gradient-text">
+        <div className="bg-skin-card p-10 rounded-[3rem] flex flex-col gap-6 shadow-lg border border-skin-border/50">
+            <div className="flex justify-between items-center px-2">
+                <h3 className="text-2xl font-bold text-skin-text tracking-tighter uppercase">
                     {type === 'question' ? 'Question Paper' : type === 'answer' ? 'Answer Sheet' : 'Evaluation Rubric'}
                 </h3>
 
@@ -210,7 +210,7 @@ const FileUploader = ({ type, onUploadSuccess, questionPaperId, subjectId }) => 
                     <button
                         onClick={testConnection}
                         disabled={testing}
-                        className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-white/5 hover:bg-white/10 border border-white/10 text-gray-400"
+                        className="flex items-center gap-2 px-4 py-2 rounded-full text-[9px] font-bold uppercase tracking-widest bg-skin-accent/5 hover:bg-skin-accent/10 border border-skin-accent/10 text-skin-accent transition-all"
                     >
                         {testing ? 'Verifying...' : 'Test Connection'}
                     </button>
@@ -253,20 +253,22 @@ const FileUploader = ({ type, onUploadSuccess, questionPaperId, subjectId }) => 
             )}
 
             <div
-                className={`border-2 border-dashed rounded-xl p-8 text-center transition-all ${isDragging ? 'border-primary-500 bg-primary-500/10' : 'border-white border-opacity-20'}`}
+                className={`border-4 border-dashed rounded-[2.5rem] p-12 text-center transition-all ${isDragging ? 'border-skin-accent bg-skin-accent/5 scale-[1.02]' : 'border-skin-border/40 hover:border-skin-accent/30'} group`}
                 onDragEnter={handleDrag} onDragLeave={handleDrag} onDragOver={handleDrag} onDrop={handleDrop}
             >
                 <input type="file" accept=".pdf" onChange={handleFileSelect} className="hidden" id={`file-input-${type}`} />
                 {!file ? (
-                    <label htmlFor={`file-input-${type}`} className="cursor-pointer">
-                        <Upload className="w-12 h-12 mx-auto mb-4 text-primary-400" />
-                        <p className="text-lg mb-2">Drop PDF here or click to browse</p>
+                    <label htmlFor={`file-input-${type}`} className="cursor-pointer block">
+                        <div className="w-16 h-16 mx-auto mb-6 bg-skin-accent/5 rounded-2xl flex items-center justify-center text-skin-accent group-hover:scale-110 transition-transform">
+                            <Upload className="w-8 h-8" />
+                        </div>
+                        <p className="text-base font-bold text-skin-text tracking-tight uppercase opacity-60">Drop PDF here or click to browse</p>
                     </label>
                 ) : (
-                    <div className="flex items-center justify-center gap-4">
-                        <FileText className="w-8 h-8 text-primary-400" />
-                        <span className="flex-1 text-left line-clamp-1">{file.name}</span>
-                        <button onClick={removeFile} className="p-2 hover:bg-red-500/20 rounded-lg">
+                    <div className="flex items-center justify-center gap-6 p-4 bg-skin-accent/5 rounded-3xl border border-skin-accent/10">
+                        <FileText className="w-8 h-8 text-skin-accent" />
+                        <span className="flex-1 text-left font-bold text-skin-text truncate tracking-tight">{file.name}</span>
+                        <button onClick={removeFile} className="p-3 hover:bg-red-500/10 text-red-500 rounded-xl transition-colors">
                             <X className="w-5 h-5" />
                         </button>
                     </div>
@@ -275,23 +277,45 @@ const FileUploader = ({ type, onUploadSuccess, questionPaperId, subjectId }) => 
 
             {file && (
                 <div className="space-y-3">
-                    {type === 'question' && (
-                        <>
-                            <input type="text" placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)}
-                                className="w-full px-4 py-2 bg-white/10 rounded-lg border border-white/20 outline-none" />
-                            <input type="number" placeholder="Questions" value={totalQuestions} onChange={(e) => setTotalQuestions(parseInt(e.target.value) || 1)}
-                                className="w-full px-4 py-2 bg-white/10 rounded-lg border border-white/20 outline-none" />
-                        </>
-                    )}
-                    {type === 'answer' && <input type="text" placeholder="Student Name" value={studentName} onChange={(e) => setStudentName(e.target.value)}
-                        className="w-full px-4 py-2 bg-white/10 rounded-lg border border-white/20 outline-none" />}
-                    {type === 'rubric' && <input type="text" placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)}
-                        className="w-full px-4 py-2 bg-white/10 rounded-lg border border-white/20 outline-none" />}
+                    <div className="space-y-4 px-2">
+                        {type === 'question' && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-skin-muted px-1 opacity-60">Title</span>
+                                    <input type="text" placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)}
+                                        className="w-full px-6 py-4 bg-skin-page border-2 border-skin-border rounded-2xl outline-none focus:border-skin-accent transition-all font-bold text-skin-text placeholder:opacity-30" />
+                                </div>
+                                <div className="space-y-2">
+                                    <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-skin-muted px-1 opacity-60">Questions</span>
+                                    <input type="number" placeholder="Questions" value={totalQuestions} onChange={(e) => setTotalQuestions(parseInt(e.target.value) || 1)}
+                                        className="w-full px-6 py-4 bg-skin-page border-2 border-skin-border rounded-2xl outline-none focus:border-skin-accent transition-all font-bold text-skin-text placeholder:opacity-30" />
+                                </div>
+                            </div>
+                        )}
+                        {type === 'answer' && (
+                            <div className="space-y-2">
+                                <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-skin-muted px-1 opacity-60">Student Name</span>
+                                <input type="text" placeholder="Student Name" value={studentName} onChange={(e) => setStudentName(e.target.value)}
+                                    className="w-full px-6 py-4 bg-skin-page border-2 border-skin-border rounded-2xl outline-none focus:border-skin-accent transition-all font-bold text-skin-text placeholder:opacity-30" />
+                            </div>
+                        )}
+                        {type === 'rubric' && (
+                            <div className="space-y-2">
+                                <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-skin-muted px-1 opacity-60">Title</span>
+                                <input type="text" placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)}
+                                    className="w-full px-6 py-4 bg-skin-page border-2 border-skin-border rounded-2xl outline-none focus:border-skin-accent transition-all font-bold text-skin-text placeholder:opacity-30" />
+                            </div>
+                        )}
 
-                    <button onClick={handleUpload} disabled={uploading} className="btn btn-primary w-full shadow-lg shadow-primary-500/20">
-                        {uploading ? 'Uploading...' : 'Upload'}
-                    </button>
-                    {useDirectMode && <p className="text-[10px] text-amber-400 text-center animate-pulse">⚠️ Direct Mode: No Vercel limits.</p>}
+                        <button
+                            onClick={handleUpload}
+                            disabled={uploading}
+                            className="w-full py-5 bg-skin-accent text-skin-page rounded-[2rem] font-bold uppercase tracking-[0.3em] shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all border-b-8 border-skin-accent-dark/20 mt-4"
+                        >
+                            {uploading ? 'Uploading...' : 'Upload'}
+                        </button>
+                        {useDirectMode && <p className="text-[9px] text-amber-500 font-bold text-center tracking-widest uppercase opacity-60">ΓÜá∩╕Å Direct Mode: No Vercel limits.</p>}
+                    </div>
                 </div>
             )}
         </div>

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { UserPlus, Mail, Lock, User, AlertCircle, CheckCircle, BookOpen } from 'lucide-react';
+import { UserPlus, Mail, Lock, User, AlertCircle, CheckCircle, BookOpen, ArrowLeft, Building2, Shield } from 'lucide-react';
 import { registerFaculty } from '../services/api';
+import CardWrapper from '../components/CardWrapper';
 
 export default function RegisterPage() {
     const navigate = useNavigate();
@@ -47,145 +48,156 @@ export default function RegisterPage() {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-gray-950 via-blue-950 to-gray-900 flex items-center justify-center p-4">
-            <div className="w-full max-w-md">
-                {/* Logo */}
-                <div className="text-center mb-8">
-                    <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-600 rounded-2xl mb-4 shadow-lg shadow-blue-500/30">
-                        <BookOpen className="w-8 h-8 text-white" />
-                    </div>
-                    <h1 className="text-3xl font-bold text-white">ScriptSense</h1>
-                    <p className="text-blue-300 mt-1 text-sm">Faculty Registration</p>
-                </div>
+        <div className="min-h-screen bg-skin-page flex items-center justify-center p-6 relative overflow-hidden transition-all duration-500">
+            {/* Ambient Background Elements */}
+            <div className="absolute top-[-10%] right-[-10%] w-[40%] h-[40%] bg-skin-accent/10 rounded-full blur-[120px] animate-pulse" />
+            <div className="absolute bottom-[-10%] left-[-10%] w-[30%] h-[30%] bg-skin-accent/5 rounded-full blur-[100px] animate-pulse delay-700" />
 
-                {/* Card */}
-                <div className="bg-gray-900/80 backdrop-blur border border-gray-700/50 rounded-2xl p-8 shadow-2xl">
-                    <h2 className="text-xl font-semibold text-white mb-6 flex items-center gap-2">
-                        <UserPlus className="w-5 h-5 text-blue-400" />
-                        Create Faculty Account
-                    </h2>
+            <div className="min-h-screen bg-skin-page flex items-center justify-center p-6 md:p-12 relative overflow-hidden transition-all duration-500">
+                {/* Ambient Pastel Glows */}
+                <div className="absolute -top-[10%] -left-[10%] w-[50%] h-[50%] bg-skin-accent/10 rounded-full blur-[100px] pointer-events-none" />
+                <div className="absolute -bottom-[10%] -right-[10%] w-[45%] h-[45%] bg-blue-400/5 rounded-full blur-[100px] pointer-events-none" />
 
-                    {success ? (
-                        <div className="flex flex-col items-center gap-3 py-6 text-center">
-                            <CheckCircle className="w-12 h-12 text-green-400" />
-                            <p className="text-green-300 font-medium">Registration successful!</p>
-                            <p className="text-gray-400 text-sm">Redirecting to login...</p>
+                <div className="relative z-10 w-full max-w-lg px-4 scale-in-center">
+                    <CardWrapper className="p-10 md:p-16 shadow-lg border-skin-border relative overflow-hidden bg-skin-card backdrop-blur-xl rounded-[4rem]">
+                        <div className="absolute top-0 left-0 w-full h-2 bg-skin-accent/20" />
+
+                        <div className="mb-10 text-center">
+                            <div className="w-20 h-20 bg-skin-page border border-skin-border rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-sm">
+                                <UserPlus className="w-10 h-10 text-skin-accent" />
+                            </div>
+                            <h1 className="text-4xl font-bold text-skin-text tracking-tighter uppercase mb-4">Faculty Registration</h1>
+                            <p className="text-[10px] font-bold text-skin-muted uppercase tracking-[0.4em] opacity-60">Create Faculty Account</p>
                         </div>
-                    ) : (
-                        <>
-                            {error && (
-                                <div className="flex items-center gap-2 bg-red-900/40 border border-red-700/50 rounded-lg px-4 py-3 mb-5 text-red-300 text-sm">
-                                    <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                                    {error}
-                                </div>
-                            )}
 
-                            <form onSubmit={handleSubmit} className="space-y-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-300 mb-1.5">Full Name</label>
-                                    <div className="relative">
-                                        <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                        {error && (
+                            <div className="mb-8 p-5 bg-skin-accent/5 border border-skin-accent/20 rounded-2xl flex items-center gap-4 animate-in fade-in slide-in-from-top-2 duration-300">
+                                <AlertCircle className="w-5 h-5 text-skin-accent shrink-0" />
+                                <p className="text-xs font-bold text-skin-accent uppercase tracking-widest leading-none">{error}</p>
+                            </div>
+                        )}
+
+                        {success ? (
+                            <div className="py-12 text-center space-y-8 animate-in zoom-in-95 duration-500">
+                                <div className="w-24 h-24 bg-emerald-500/10 border border-emerald-500/20 rounded-full flex items-center justify-center mx-auto mb-10 shadow-lg shadow-emerald-500/10">
+                                    <CheckCircle className="w-12 h-12 text-emerald-500" />
+                                </div>
+                                <div className="space-y-4">
+                                    <h3 className="text-2xl font-bold text-emerald-500 uppercase tracking-tighter">Registration Successful</h3>
+                                    <p className="text-sm font-bold text-skin-muted uppercase tracking-widest">Your account has been created.</p>
+                                </div>
+                                <button
+                                    onClick={() => navigate('/login')}
+                                    className="w-full bg-emerald-500 text-white py-6 rounded-3xl font-bold uppercase tracking-[0.2em] shadow-lg hover:scale-[1.02] transition-all"
+                                >
+                                    Sign In
+                                </button>
+                            </div>
+                        ) : (
+                            <form onSubmit={handleSubmit} className="space-y-6">
+                                <div className="space-y-4">
+                                    <div className="relative group">
+                                        <div className="absolute inset-y-0 left-0 pl-6 flex items-center pointer-events-none">
+                                            <User className="w-5 h-5 text-skin-muted group-focus-within:text-skin-accent transition-colors" />
+                                        </div>
                                         <input
-                                            id="reg-name"
-                                            type="text"
                                             name="name"
+                                            type="text"
+                                            required
+                                            placeholder="Full Name"
                                             value={form.name}
                                             onChange={handleChange}
-                                            placeholder="Dr. Jane Smith"
-                                            className="w-full bg-gray-800 border border-gray-600 rounded-lg pl-10 pr-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors"
+                                            className="w-full bg-skin-page/50 border border-skin-border/50 rounded-3xl py-5 pl-14 pr-6 text-sm font-bold placeholder:text-skin-muted/50 focus:outline-none focus:ring-2 focus:ring-skin-accent/20 focus:border-skin-accent transition-all"
                                         />
                                     </div>
-                                </div>
 
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-300 mb-1.5">Email Address</label>
-                                    <div className="relative">
-                                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                                    <div className="relative group">
+                                        <div className="absolute inset-y-0 left-0 pl-6 flex items-center pointer-events-none">
+                                            <Mail className="w-5 h-5 text-skin-muted group-focus-within:text-skin-accent transition-colors" />
+                                        </div>
                                         <input
-                                            id="reg-email"
-                                            type="email"
                                             name="email"
+                                            type="email"
+                                            required
+                                            placeholder="Email Address"
                                             value={form.email}
                                             onChange={handleChange}
-                                            placeholder="you@university.edu"
-                                            className="w-full bg-gray-800 border border-gray-600 rounded-lg pl-10 pr-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors"
+                                            className="w-full bg-skin-page/50 border border-skin-border/50 rounded-3xl py-5 pl-14 pr-6 text-sm font-bold placeholder:text-skin-muted/50 focus:outline-none focus:ring-2 focus:ring-skin-accent/20 focus:border-skin-accent transition-all"
                                         />
                                     </div>
-                                </div>
 
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-300 mb-1.5">Department <span className="text-gray-500 font-normal">(optional)</span></label>
-                                    <input
-                                        id="reg-department"
-                                        type="text"
-                                        name="department"
-                                        value={form.department}
-                                        onChange={handleChange}
-                                        placeholder="e.g., Computer Science"
-                                        className="w-full bg-gray-800 border border-gray-600 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-300 mb-1.5">Password</label>
-                                    <div className="relative">
-                                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                                    <div className="relative group">
+                                        <div className="absolute inset-y-0 left-0 pl-6 flex items-center pointer-events-none">
+                                            <Building2 className="w-5 h-5 text-skin-muted group-focus-within:text-skin-accent transition-colors" />
+                                        </div>
                                         <input
-                                            id="reg-password"
-                                            type="password"
-                                            name="password"
-                                            value={form.password}
+                                            name="department"
+                                            type="text"
+                                            placeholder="Department"
+                                            value={form.department}
                                             onChange={handleChange}
-                                            placeholder="Min. 6 characters"
-                                            className="w-full bg-gray-800 border border-gray-600 rounded-lg pl-10 pr-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors"
+                                            className="w-full bg-skin-page/50 border border-skin-border/50 rounded-3xl py-5 pl-14 pr-6 text-sm font-bold placeholder:text-skin-muted/50 focus:outline-none focus:ring-2 focus:ring-skin-accent/20 focus:border-skin-accent transition-all"
                                         />
                                     </div>
-                                </div>
 
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-300 mb-1.5">Confirm Password</label>
-                                    <div className="relative">
-                                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                                        <input
-                                            id="reg-confirm-password"
-                                            type="password"
-                                            name="confirmPassword"
-                                            value={form.confirmPassword}
-                                            onChange={handleChange}
-                                            placeholder="Repeat password"
-                                            className="w-full bg-gray-800 border border-gray-600 rounded-lg pl-10 pr-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors"
-                                        />
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="relative group">
+                                            <div className="absolute inset-y-0 left-0 pl-6 flex items-center pointer-events-none">
+                                                <Lock className="w-5 h-5 text-skin-muted group-focus-within:text-skin-accent transition-colors" />
+                                            </div>
+                                            <input
+                                                name="password"
+                                                type="password"
+                                                required
+                                                placeholder="Password"
+                                                value={form.password}
+                                                onChange={handleChange}
+                                                className="w-full bg-skin-page/50 border border-skin-border/50 rounded-3xl py-5 pl-14 pr-6 text-sm font-bold placeholder:text-skin-muted/50 focus:outline-none focus:ring-2 focus:ring-skin-accent/20 focus:border-skin-accent transition-all"
+                                            />
+                                        </div>
+                                        <div className="relative group">
+                                            <div className="absolute inset-y-0 left-0 pl-6 flex items-center pointer-events-none">
+                                                <Shield className="w-5 h-5 text-skin-muted group-focus-within:text-skin-accent transition-colors" />
+                                            </div>
+                                            <input
+                                                name="confirmPassword"
+                                                type="password"
+                                                required
+                                                placeholder="Confirm Password"
+                                                value={form.confirmPassword}
+                                                onChange={handleChange}
+                                                className="w-full bg-skin-page/50 border border-skin-border/50 rounded-3xl py-5 pl-14 pr-6 text-sm font-bold placeholder:text-skin-muted/50 focus:outline-none focus:ring-2 focus:ring-skin-accent/20 focus:border-skin-accent transition-all"
+                                            />
+                                        </div>
                                     </div>
                                 </div>
 
                                 <button
-                                    id="reg-submit"
                                     type="submit"
                                     disabled={loading}
-                                    className="w-full bg-blue-600 hover:bg-blue-500 disabled:bg-blue-800 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2 mt-2"
+                                    className="w-full bg-skin-accent text-skin-page font-bold text-sm uppercase tracking-widest py-6 rounded-3xl shadow-lg shadow-skin-accent/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-3 mt-8"
                                 >
                                     {loading ? (
-                                        <>
-                                            <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                            Registering...
-                                        </>
+                                        <div className="spinner-white w-5 h-5" />
                                     ) : (
                                         <>
-                                            <UserPlus className="w-4 h-4" />
+                                            <UserPlus className="w-5 h-5" />
                                             Register
                                         </>
                                     )}
                                 </button>
-                            </form>
 
-                            <p className="text-center text-gray-400 text-sm mt-6">
-                                Already have an account?{' '}
-                                <Link to="/login" className="text-blue-400 hover:text-blue-300 font-medium transition-colors">
-                                    Sign in
-                                </Link>
-                            </p>
-                        </>
-                    )}
+                                <div className="mt-8 pt-6 border-t border-skin-border/50 text-center">
+                                    <p className="text-[10px] font-bold text-skin-muted uppercase tracking-widest">
+                                        Already have an account?{' '}
+                                        <Link to="/login" className="text-skin-accent hover:underline font-bold ml-1 transition-all">
+                                            Sign in
+                                        </Link>
+                                    </p>
+                                </div>
+                            </form>
+                        )}
+                    </CardWrapper>
                 </div>
             </div>
         </div>

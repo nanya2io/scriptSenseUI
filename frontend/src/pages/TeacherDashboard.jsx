@@ -1,18 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-    BookOpen, FileText, LogOut,
-    AlertCircle, ChevronRight, Send, GraduationCap
+    BookOpen, FileText,
+    AlertCircle, ChevronRight, GraduationCap,
+    TrendingUp, CheckCircle2, ArrowRight
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getTeacherSubjects, getTeacherScripts } from '../services/api';
+import PageTemplate from '../components/PageTemplate';
+import CardWrapper from '../components/CardWrapper';
 
 const STATUS_BADGE = {
-    UPLOADED: { label: 'Pending', color: 'bg-yellow-900/50 text-yellow-300 border-yellow-700/50' },
-    pending: { label: 'Pending', color: 'bg-yellow-900/50 text-yellow-300 border-yellow-700/50' },
-    FIRST_DONE: { label: 'Evaluated', color: 'bg-green-900/50 text-green-300 border-green-700/50' },
-    SECOND_DONE: { label: 'Finalised', color: 'bg-blue-900/50 text-blue-300 border-blue-700/50' },
-    evaluated: { label: 'Evaluated', color: 'bg-green-900/50 text-green-300 border-green-700/50' },
+    UPLOADED: { label: 'Pending', color: 'bg-yellow-500/10 text-yellow-600 border-yellow-200' },
+    pending: { label: 'Pending', color: 'bg-yellow-500/10 text-yellow-600 border-yellow-200' },
+    FIRST_DONE: { label: 'Evaluated', color: 'bg-green-500/10 text-green-600 border-green-200' },
+    SECOND_DONE: { label: 'Finalised', color: 'bg-blue-500/10 text-blue-600 border-blue-200' },
+    evaluated: { label: 'Evaluated', color: 'bg-green-500/10 text-green-600 border-green-200' },
 };
 
 export default function TeacherDashboard() {
@@ -62,158 +65,189 @@ export default function TeacherDashboard() {
     };
 
     const badge = (status) => {
-        const b = STATUS_BADGE[status] || { label: status, color: 'bg-gray-800 text-gray-300 border-gray-700' };
+        const b = STATUS_BADGE[status] || { label: status, color: 'bg-gray-100 text-gray-600 border-gray-200' };
         return (
-            <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${b.color}`}>
+            <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold uppercase tracking-wider ${b.color}`}>
                 {b.label}
             </span>
         );
     };
 
     return (
-        <div className="min-h-screen bg-gray-950 text-white">
-            {/* Header */}
-            <header className="bg-gray-900 border-b border-gray-800 px-6 py-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center">
-                        <GraduationCap className="w-5 h-5 text-white" />
+        <PageTemplate>
+            <div className="max-w-7xl mx-auto space-y-8 pb-10">
+
+                {/* ── Welcome Hero ────────────────────────────── */}
+                <CardWrapper className="relative overflow-hidden border border-skin-border bg-skin-card p-12 group shadow-sm">
+                    <div className="relative z-10 space-y-4">
+                        <div className="inline-flex items-center gap-2 bg-skin-accent/10 border border-skin-accent/20 rounded-full px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-skin-accent">
+                            Teacher Dashboard
+                        </div>
+                        <h2 className="text-4xl md:text-5xl font-bold text-skin-text tracking-tighter mb-4">
+                            Welcome back, <span className="text-skin-accent">{user?.name}</span>
+                        </h2>
+                        <p className="text-skin-muted max-w-lg font-bold uppercase tracking-widest text-sm opacity-60 leading-relaxed">
+                            You've evaluated <span className="text-skin-text">{subjects.reduce((acc, s) => acc + (s.stats?.evaluated_by_me || 0), 0)} scripts</span> across {subjects.length} subjects.
+                        </p>
                     </div>
-                    <div>
-                        <h1 className="font-bold text-white">Teacher Dashboard</h1>
-                        <p className="text-xs text-gray-400">{user?.name} · First Evaluator</p>
+
+                    {/* Floating Stats - Subtle Matte */}
+                    <div className="absolute right-12 top-1/2 -translate-y-1/2 hidden lg:flex gap-6">
+                        <div className="bg-skin-card p-6 rounded-[2.5rem] shadow-sm border border-skin-border w-40">
+                            <TrendingUp className="w-6 h-6 text-blue-400 mb-3" />
+                            <p className="text-3xl font-bold text-skin-text tracking-tighter">{subjects.length}</p>
+                            <p className="text-[10px] text-skin-muted font-bold uppercase tracking-[0.35em] opacity-50">Subjects</p>
+                        </div>
+                        <div className="bg-skin-accent p-6 rounded-[2.5rem] shadow-md w-40 translate-y-10">
+                            <CheckCircle2 className="w-6 h-6 text-skin-page mb-3" />
+                            <p className="text-3xl font-bold text-skin-page tracking-tighter">{subjects.reduce((acc, s) => acc + (s.stats?.total || 0), 0)}</p>
+                            <p className="text-[10px] text-skin-page/80 font-bold uppercase tracking-[0.35em]">Total Scripts</p>
+                        </div>
                     </div>
-                </div>
-                <div className="flex items-center gap-3">
-                    <button
-                        onClick={() => navigate('/external')}
-                        className="text-sm text-purple-400 hover:text-purple-300 transition-colors"
-                    >
-                        External Evaluator View →
-                    </button>
-                    <button
-                        onClick={handleLogout}
-                        className="flex items-center gap-2 text-sm text-gray-400 hover:text-red-400 transition-colors"
-                    >
-                        <LogOut className="w-4 h-4" />
-                        Logout
-                    </button>
-                </div>
-            </header>
+                </CardWrapper>
 
-            {error && (
-                <div className="mx-6 mt-4 flex items-center gap-2 bg-red-900/40 border border-red-700/50 rounded-lg px-4 py-3 text-red-300 text-sm">
-                    <AlertCircle className="w-4 h-4" />
-                    {error}
-                    <button onClick={() => setError('')} className="ml-auto text-red-300 hover:text-white">✕</button>
-                </div>
-            )}
+                {error && (
+                    <div className="flex items-center gap-2 bg-red-500/10 border border-red-200 rounded-xl px-4 py-3 text-red-600 text-sm font-medium shadow-sm animate-shake">
+                        <AlertCircle className="w-4 h-4" />
+                        {error}
+                        <button onClick={() => setError('')} className="ml-auto hover:text-red-800 transition-colors">✕</button>
+                    </div>
+                )}
 
-            <div className="max-w-6xl mx-auto px-6 py-8 flex gap-6">
-                {/* Subject List */}
-                <div className="w-72 flex-shrink-0">
-                    <h2 className="font-semibold text-gray-300 text-sm uppercase tracking-wider mb-3">
-                        Assigned Subjects
-                    </h2>
-                    {loading ? (
-                        <p className="text-gray-500 text-sm">Loading...</p>
-                    ) : subjects.length === 0 ? (
-                        <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 text-center">
-                            <BookOpen className="w-8 h-8 text-gray-600 mx-auto mb-2" />
-                            <p className="text-gray-500 text-sm">No subjects assigned yet.</p>
-                            <p className="text-gray-600 text-xs mt-1">Contact your custodian.</p>
-                        </div>
-                    ) : (
-                        <div className="space-y-2">
-                            {subjects.map(s => (
-                                <button
-                                    key={s.id}
-                                    onClick={() => selectSubject(s)}
-                                    className={`w-full text-left bg-gray-900 border rounded-xl p-4 transition-all ${selectedSubject?.id === s.id
-                                        ? 'border-blue-500 bg-blue-950/30'
-                                        : 'border-gray-800 hover:border-gray-600'
-                                        }`}
-                                >
-                                    <p className="font-medium text-white text-sm">{s.name}</p>
-                                    <p className="text-xs text-gray-400 mt-0.5">{s.academic_year}</p>
-                                    <div className="flex gap-3 mt-2 text-xs text-gray-400">
-                                        <span>📄 {s.stats?.total || 0} scripts</span>
-                                        <span>✅ {s.stats?.evaluated_by_me || 0} done</span>
-                                    </div>
-                                </button>
-                            ))}
-                        </div>
-                    )}
-                </div>
-
-                {/* Scripts Panel */}
-                <div className="flex-1">
-                    {!selectedSubject ? (
-                        <div className="bg-gray-900 border border-gray-800 rounded-xl p-12 text-center">
-                            <FileText className="w-12 h-12 text-gray-700 mx-auto mb-3" />
-                            <p className="text-gray-500">Select a subject to view scripts</p>
-                        </div>
-                    ) : (
-                        <div className="bg-gray-900 border border-gray-800 rounded-xl">
-                            <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
-                                <div>
-                                    <h3 className="font-semibold text-white">{selectedSubject.name}</h3>
-                                    <p className="text-xs text-gray-400">{selectedSubject.academic_year}</p>
-                                </div>
-                                <span className="text-sm text-gray-400">{scripts.length} scripts</span>
+                <div className="flex flex-col lg:flex-row gap-8">
+                    {/* ── Module List (Sidebar Style) ─────────────── */}
+                    <div className="lg:w-80 flex-shrink-0 space-y-4">
+                        <h3 className="text-sm font-bold text-skin-muted uppercase tracking-widest ml-1">Assigned Subjects</h3>
+                        {loading ? (
+                            <div className="space-y-4">
+                                {[1, 2, 3].map(i => <div key={i} className="h-24 bg-skin-card rounded-2xl animate-pulse border border-skin-border" />)}
                             </div>
+                        ) : subjects.length === 0 ? (
+                            <CardWrapper className="text-center py-10 opacity-60">
+                                <BookOpen className="w-8 h-8 mx-auto mb-3 text-skin-muted" />
+                                <p className="text-sm font-bold text-skin-muted">No subjects assigned.</p>
+                            </CardWrapper>
+                        ) : (
+                            <div className="space-y-3">
+                                {subjects.map(s => (
+                                    <button
+                                        key={s.id}
+                                        onClick={() => selectSubject(s)}
+                                        className={`w-full text-left p-5 rounded-2xl border transition-all duration-300 group ${selectedSubject?.id === s.id
+                                            ? 'bg-skin-card border-skin-accent shadow-lg shadow-skin-accent/10 translate-x-1'
+                                            : 'bg-transparent border-skin-border hover:border-skin-accent/50 hover:bg-skin-card/50'
+                                            }`}
+                                    >
+                                        <p className={`font-bold transition-colors ${selectedSubject?.id === s.id ? 'text-skin-accent' : 'text-skin-text group-hover:text-skin-accent'}`}>{s.name}</p>
+                                        <p className="text-[10px] text-skin-muted font-bold uppercase tracking-widest mt-1">{s.academic_year}</p>
 
-                            {scriptsLoading ? (
-                                <div className="p-8 text-center text-gray-500">Loading scripts...</div>
-                            ) : scripts.length === 0 ? (
-                                <div className="p-8 text-center text-gray-500">No scripts uploaded yet.</div>
-                            ) : (
-                                <div className="divide-y divide-gray-800">
-                                    {scripts.map(script => (
-                                        <div key={script.id} className="px-5 py-4 flex items-center justify-between hover:bg-gray-800/30 transition-colors">
-                                            <div>
-                                                <p className="font-medium text-white text-sm">{script.student_name}</p>
-                                                <div className="flex items-center gap-3 mt-1">
-                                                    {script.roll_number && (
-                                                        <span className="text-xs text-gray-400">Roll: {script.roll_number}</span>
+                                        <div className="mt-4 flex items-center justify-between text-[10px] font-bold uppercase tracking-tighter text-skin-muted">
+                                            <span>Progress</span>
+                                            <span>{s.stats?.evaluated_by_me || 0} / {s.stats?.total || 0}</span>
+                                        </div>
+                                        <div className="mt-1.5 h-1 bg-skin-page border border-skin-border rounded-full overflow-hidden">
+                                            <div
+                                                className="bg-skin-accent h-full rounded-full transition-all duration-700"
+                                                style={{ width: `${s.stats?.total ? (s.stats.evaluated_by_me / s.stats.total) * 100 : 0}%` }}
+                                            />
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* ── Scripts Explorer ────────────────────────── */}
+                    <div className="flex-1">
+                        {!selectedSubject ? (
+                            <CardWrapper className="h-[400px] flex flex-col items-center justify-center text-center border-dashed border-2 opacity-60">
+                                <div className="p-4 rounded-full bg-skin-page mb-4">
+                                    <BookOpen className="w-8 h-8 text-skin-muted" />
+                                </div>
+                                <h4 className="text-lg font-bold text-skin-text">Select a Subject</h4>
+                                <p className="text-sm text-skin-muted max-w-[240px] mt-2 font-medium leading-relaxed">
+                                    Choose an assigned subject from the list to start evaluating student scripts.
+                                </p>
+                            </CardWrapper>
+                        ) : (
+                            <CardWrapper className="p-0 overflow-hidden">
+                                <div className="p-6 border-b border-skin-border bg-skin-page/30 backdrop-blur-sm flex items-center justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <div className="p-2 rounded-xl bg-skin-accent/10 text-skin-accent">
+                                            <FileText className="w-5 h-5" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-lg font-bold text-skin-text leading-none">{selectedSubject.name}</h3>
+                                            <p className="text-xs text-skin-muted font-bold uppercase mt-1 tracking-widest">Scripts</p>
+                                        </div>
+                                    </div>
+                                    <div className="px-3 py-1 rounded-lg bg-skin-page border border-skin-border text-[10px] font-bold text-skin-text">
+                                        {scripts.length} TOTAL
+                                    </div>
+                                </div>
+
+                                {scriptsLoading ? (
+                                    <div className="p-20 text-center">
+                                        <div className="spinner mx-auto mb-4 scale-150" />
+                                        <p className="text-sm font-bold text-skin-muted animate-pulse">Loading scripts...</p>
+                                    </div>
+                                ) : scripts.length === 0 ? (
+                                    <div className="p-20 text-center text-skin-muted font-bold tracking-wide">No scripts found for this subject.</div>
+                                ) : (
+                                    <div className="divide-y divide-skin-border/50">
+                                        {scripts.map(script => (
+                                            <div key={script.id} className="p-5 flex items-center justify-between hover:bg-skin-page/50 transition-colors group">
+                                                <div className="flex items-center gap-4">
+                                                    <div className="w-10 h-10 rounded-full bg-skin-page flex items-center justify-center border border-skin-border group-hover:border-skin-accent transition-colors shadow-sm">
+                                                        <FileText className="w-4 h-4 text-skin-muted group-hover:text-skin-accent transition-colors" />
+                                                    </div>
+                                                    <div>
+                                                        <p className="font-bold text-skin-text text-base leading-none mb-1.5 group-hover:text-skin-accent transition-colors">{script.student_name}</p>
+                                                        <div className="flex gap-3">
+                                                            {badge(script.status)}
+                                                            {script.roll_number && (
+                                                                <span className="text-[10px] text-skin-muted font-black uppercase tracking-tighter mt-0.5">#{script.roll_number}</span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex items-center gap-6">
+                                                    {script.teacher_marks !== null && (
+                                                        <div className="text-right">
+                                                            <p className="text-[10px] text-skin-muted font-bold uppercase tracking-tighter leading-none mb-1">Score</p>
+                                                            <p className="text-xl font-bold text-skin-accent leading-none">{script.teacher_marks}</p>
+                                                        </div>
                                                     )}
-                                                    {badge(script.status)}
-                                                    {script.teacher_marks !== null && script.teacher_marks !== undefined && (
-                                                        <span className="text-xs text-blue-300 font-medium">
-                                                            Marks: {script.teacher_marks}
-                                                        </span>
-                                                    )}
-                                                    {script.final_marks !== null && script.final_marks !== undefined && (
-                                                        <span className="text-xs text-green-300 font-medium">
-                                                            Final: {script.final_marks}
-                                                        </span>
+
+                                                    {script.teacher_marks !== null ? (
+                                                        <button
+                                                            onClick={() => navigate(`/evaluate/${script.id}`)}
+                                                            className="flex items-center gap-2 text-xs font-bold text-skin-muted hover:text-skin-accent border border-skin-border px-4 py-2 rounded-xl bg-skin-page transition-all"
+                                                        >
+                                                            View Evaluation <ChevronRight className="w-4 h-4" />
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            onClick={() => {
+                                                                sessionStorage.setItem('evaluateFrom', '/teacher');
+                                                                navigate(`/evaluate/${script.id}`);
+                                                            }}
+                                                            className="btn btn-primary px-6 py-2.5 text-xs font-bold rounded-xl shadow-lg shadow-skin-accent/10 flex items-center gap-2"
+                                                        >
+                                                            Evaluate <ArrowRight className="w-4 h-4" />
+                                                        </button>
                                                     )}
                                                 </div>
                                             </div>
-                                            {script.teacher_marks !== null && script.teacher_marks !== undefined ? (
-                                                <span className="flex items-center gap-1.5 bg-green-900/40 text-green-300 border border-green-700/50 text-xs px-3 py-1.5 rounded-lg font-medium">
-                                                    ✓ Evaluated
-                                                </span>
-                                            ) : (
-                                                <button
-                                                    onClick={() => {
-                                                        sessionStorage.setItem('evaluateFrom', '/teacher');
-                                                        navigate(`/evaluate/${script.id}`);
-                                                    }}
-                                                    className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs px-3 py-1.5 rounded-lg transition-colors"
-                                                >
-                                                    <Send className="w-3 h-3" />
-                                                    Evaluate
-                                                </button>
-                                            )}
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    )}
+                                        ))}
+                                    </div>
+                                )}
+                            </CardWrapper>
+                        )}
+                    </div>
                 </div>
             </div>
-
-        </div>
+        </PageTemplate>
     );
 }

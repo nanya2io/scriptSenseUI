@@ -1,15 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, GraduationCap, Download, Users, ChevronDown, ChevronUp, BarChart3, Loader } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { ArrowLeft, GraduationCap, Download, Users, ChevronDown, ChevronUp, BarChart3, Loader, Search, FileDown, TrendingUp, Filter } from 'lucide-react';
+import PageTemplate from '../components/PageTemplate';
+import CardWrapper from '../components/CardWrapper';
 import { getSubjects, getSubjectResults, exportSubjectMarks } from '../services/api';
 
 const ResultsPage = () => {
-    const navigate = useNavigate();
     const [subjects, setSubjects] = useState([]);
     const [expandedSubject, setExpandedSubject] = useState(null);
     const [results, setResults] = useState({});
     const [loading, setLoading] = useState(true);
     const [loadingResults, setLoadingResults] = useState(null);
+    const [searchQuery, setSearchQuery] = useState('');
 
     useEffect(() => {
         loadSubjects();
@@ -54,231 +55,216 @@ const ResultsPage = () => {
             await exportSubjectMarks(subjectId);
         } catch (err) {
             console.error('Export failed:', err);
-            alert('Export failed');
         }
     };
 
     const getGradeColor = (pct) => {
-        if (pct >= 80) return 'text-green-400';
-        if (pct >= 60) return 'text-blue-400';
-        if (pct >= 40) return 'text-yellow-400';
-        return 'text-red-400';
+        if (pct >= 80) return 'text-emerald-500';
+        if (pct >= 60) return 'text-blue-500';
+        if (pct >= 40) return 'text-skin-accent';
+        return 'text-rose-500';
     };
 
     const getStatusBadge = (status) => {
-        if (status === 'evaluated') return <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-500/20 text-green-400 border border-green-500/30">Evaluated</span>;
-        return <span className="text-[10px] px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400 border border-yellow-500/30">Pending</span>;
+        if (status === 'evaluated') {
+            return (
+                <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-black uppercase tracking-widest text-emerald-500">
+                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    Evaluated
+                </span>
+            );
+        }
+        return (
+            <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-skin-accent/10 border border-skin-accent/20 text-[10px] font-black uppercase tracking-widest text-skin-accent">
+                <div className="w-1.5 h-1.5 rounded-full bg-skin-accent" />
+                Pending
+            </span>
+        );
     };
 
+    const filteredSubjects = subjects.filter(s =>
+        s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (s.class_name && s.class_name.toLowerCase().includes(searchQuery.toLowerCase()))
+    );
+
     return (
-        <div className="min-h-screen p-4 md:p-8">
-            {/* Header */}
-            <header className="mb-8">
-                <div className="flex items-center gap-4 mb-2">
-                    <button onClick={() => navigate('/')} className="btn btn-ghost p-3">
-                        <ArrowLeft className="w-5 h-5" />
-                    </button>
-                    <div className="p-3 bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl">
-                        <BarChart3 className="w-6 h-6 text-white" />
+        <PageTemplate>
+            <div className="max-w-7xl mx-auto space-y-10 animate-in fade-in duration-700">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-8">
+                    <div className="space-y-4">
+                        <div className="flex items-center gap-4">
+                            <div className="p-4 bg-skin-accent text-skin-page rounded-[1.5rem] shadow-2xl shadow-skin-accent/30 border-b-4 border-skin-accent-dark/20 animate-pulse">
+                                <BarChart3 className="w-8 h-8" />
+                            </div>
+                            <h2 className="text-5xl font-bold text-skin-text tracking-tighter uppercase">Results <span className="text-skin-accent">Library</span></h2>
+                        </div>
+                        <p className="text-[11px] font-bold text-skin-muted/60 uppercase tracking-[0.4em] ml-2">View scores and track student progress by subject</p>
                     </div>
-                    <div>
-                        <h1 className="text-2xl md:text-3xl font-bold gradient-text">Results Library</h1>
-                        <p className="text-gray-400 text-sm">View scores and track student progress by subject</p>
+
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-12">
+                        <div className="flex-1 max-w-2xl relative">
+                            <div className="relative flex items-center">
+                                <Search className="absolute left-5 w-6 h-6 text-skin-muted z-10" />
+                                <input
+                                    type="text"
+                                    placeholder="Search Results..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="pl-14 pr-8 py-4 bg-skin-card border-2 border-skin-border rounded-[1.5rem] text-[10px] font-bold uppercase tracking-widest outline-none focus:border-skin-accent focus:bg-skin-card transition-all w-full md:w-80 shadow-sm"
+                                />
+                            </div>
+                        </div>
+                        <button className="p-4 bg-skin-card border-2 border-skin-border rounded-[1.5rem] text-skin-muted hover:border-skin-accent hover:text-skin-accent transition-all shadow-sm">
+                            <Filter className="w-6 h-6" />
+                        </button>
                     </div>
                 </div>
-            </header>
 
-            {/* Subjects List */}
-            <main className="max-w-6xl space-y-4">
-                {loading && (
-                    <div className="flex items-center justify-center p-12 text-gray-400">
-                        <Loader className="w-6 h-6 animate-spin mr-2" />
-                        Loading subjects...
-                    </div>
-                )}
-
-                {!loading && subjects.length === 0 && (
-                    <div className="text-center p-12 glass-strong rounded-2xl">
-                        <GraduationCap className="w-12 h-12 text-gray-500 mx-auto mb-3" />
-                        <p className="text-gray-400">No subjects found. Create subjects from the Subject Folder Dashboard.</p>
-                    </div>
-                )}
-
-                {subjects.map(subject => {
-                    const isExpanded = expandedSubject === subject.id;
-                    const subjectResults = results[subject.id];
-                    const isLoading = loadingResults === subject.id;
-
-                    return (
-                        <div key={subject.id} className="glass-strong rounded-2xl overflow-hidden border border-white/10 transition-all">
-                            {/* Subject Header - Clickable */}
-                            <div
-                                onClick={() => toggleSubject(subject.id)}
-                                className="p-5 flex items-center justify-between cursor-pointer hover:bg-white/5 transition-colors"
-                            >
-                                <div className="flex items-center gap-4">
-                                    <div className="p-2.5 bg-primary-500/10 rounded-xl">
-                                        <GraduationCap className="w-5 h-5 text-primary-400" />
-                                    </div>
-                                    <div>
-                                        <h3 className="font-bold text-lg">{subject.name}</h3>
-                                        <p className="text-xs text-gray-400">
-                                            {subject.class_name && <span>{subject.class_name}</span>}
-                                            {subject.academic_year && <span className="ml-2">• {subject.academic_year}</span>}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-3">
-                                    <button
-                                        onClick={(e) => handleExport(e, subject.id)}
-                                        className="btn btn-ghost px-3 py-1.5 text-xs flex items-center gap-1 text-accent-400 hover:text-accent-300"
-                                        title="Export to Excel"
-                                    >
-                                        <Download className="w-3.5 h-3.5" />
-                                        Export
-                                    </button>
-                                    {isExpanded
-                                        ? <ChevronUp className="w-5 h-5 text-gray-400" />
-                                        : <ChevronDown className="w-5 h-5 text-gray-400" />
-                                    }
-                                </div>
-                            </div>
-
-                            {/* Expanded Results Table */}
-                            {isExpanded && (
-                                <div className="border-t border-white/10">
-                                    {isLoading && (
-                                        <div className="flex items-center justify-center p-8 text-gray-400">
-                                            <Loader className="w-5 h-5 animate-spin mr-2" />
-                                            Loading results...
-                                        </div>
-                                    )}
-
-                                    {subjectResults && subjectResults.students.length === 0 && (
-                                        <div className="p-8 text-center text-gray-500">
-                                            <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                                            <p className="text-sm">No students found for this subject.</p>
-                                        </div>
-                                    )}
-
-                                    {subjectResults && subjectResults.students.length > 0 && (
-                                        <>
-                                            {/* Stats Bar */}
-                                            <div className="px-5 py-3 bg-white/[0.03] flex items-center gap-6 text-xs text-gray-400 border-b border-white/5">
-                                                <span className="flex items-center gap-1">
-                                                    <Users className="w-3.5 h-3.5" />
-                                                    {subjectResults.stats.total_students} students
-                                                </span>
-                                                <span className="text-green-400">
-                                                    {subjectResults.stats.evaluated} evaluated
-                                                </span>
-                                                <span className="text-yellow-400">
-                                                    {subjectResults.stats.pending} pending
-                                                </span>
-                                            </div>
-
-                                            {/* Table View (Desktop) */}
-                                            <div className="hidden md:block overflow-x-auto custom-scrollbar">
-                                                <table className="w-full text-sm">
-                                                    <thead>
-                                                        <tr className="bg-white/5 text-gray-400 text-xs uppercase tracking-wider">
-                                                            <th className="text-left px-4 py-3 sticky left-0 bg-[#0f1729] z-10">Roll No</th>
-                                                            <th className="text-left px-4 py-3">Name</th>
-                                                            {subjectResults.questions.map(q => (
-                                                                <th key={q} className="text-center px-3 py-3 whitespace-nowrap font-mono">Q{q}</th>
-                                                            ))}
-                                                            <th className="text-center px-4 py-3">Total</th>
-                                                            <th className="text-center px-4 py-3">%</th>
-                                                            <th className="text-center px-4 py-3">Status</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
-                                                        {subjectResults.students.map((student, idx) => (
-                                                            <tr
-                                                                key={student.id}
-                                                                className={`border-t border-white/5 hover:bg-white/5 transition-colors ${idx % 2 === 0 ? '' : 'bg-white/[0.02]'}`}
-                                                            >
-                                                                <td className="px-4 py-3 font-mono text-xs sticky left-0 bg-[#0f1729] z-10">{student.roll_number}</td>
-                                                                <td className="px-4 py-3 whitespace-nowrap">{student.name}</td>
-                                                                {subjectResults.questions.map(q => {
-                                                                    const mark = student.marks[q];
-                                                                    return (
-                                                                        <td key={q} className="text-center px-3 py-3 font-mono text-xs">
-                                                                            {mark ? (
-                                                                                <span className="text-gray-300" title={`${mark.awarded}/${mark.max}`}>
-                                                                                    {mark.awarded}
-                                                                                </span>
-                                                                            ) : (
-                                                                                <span className="text-gray-600">-</span>
-                                                                            )}
-                                                                        </td>
-                                                                    );
-                                                                })}
-                                                                <td className="text-center px-4 py-3 font-bold">
-                                                                    {student.total_awarded}/{student.total_max}
-                                                                </td>
-                                                                <td className={`text-center px-4 py-3 font-bold ${getGradeColor(student.percentage)}`}>
-                                                                    {student.percentage}%
-                                                                </td>
-                                                                <td className="text-center px-4 py-3">
-                                                                    {getStatusBadge(student.status)}
-                                                                </td>
-                                                            </tr>
-                                                        ))}
-                                                    </tbody>
-                                                </table>
-                                            </div>
-
-                                            {/* Card View (Mobile) */}
-                                            <div className="md:hidden divide-y divide-white/5">
-                                                {subjectResults.students.map((student) => (
-                                                    <div key={student.id} className="p-4 space-y-3">
-                                                        <div className="flex justify-between items-start">
-                                                            <div>
-                                                                <p className="font-bold text-gray-100">{student.name}</p>
-                                                                <p className="text-[10px] font-mono text-gray-500 uppercase">Roll: {student.roll_number}</p>
-                                                            </div>
-                                                            <div className="text-right">
-                                                                <div className={`text-lg font-bold ${getGradeColor(student.percentage)}`}>
-                                                                    {student.percentage}%
-                                                                </div>
-                                                                <div className="text-[10px] text-gray-500 font-bold">
-                                                                    {student.total_awarded} / {student.total_max}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Marks Grid */}
-                                                        <div className="grid grid-cols-5 gap-2">
-                                                            {subjectResults.questions.map(q => {
-                                                                const mark = student.marks[q];
-                                                                return (
-                                                                    <div key={q} className="bg-white/5 rounded p-2 text-center">
-                                                                        <p className="text-[8px] text-gray-500 uppercase font-bold mb-1">Q{q}</p>
-                                                                        <p className="text-xs font-mono text-gray-300">
-                                                                            {mark ? mark.awarded : '-'}
-                                                                        </p>
-                                                                    </div>
-                                                                );
-                                                            })}
-                                                        </div>
-
-                                                        <div className="flex justify-end">
-                                                            {getStatusBadge(student.status)}
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </>
-                                    )}
-                                </div>
-                            )}
+                {/* ── Subjects Space ────────────────── */}
+                <div className="space-y-4">
+                    {loading ? (
+                        <div className="flex flex-col items-center justify-center p-20 space-y-4">
+                            <Loader className="w-10 h-10 text-skin-accent animate-spin" />
+                            <p className="text-[10px] font-black uppercase tracking-widest text-skin-muted">Loading Subjects...</p>
                         </div>
-                    );
-                })}
-            </main>
-        </div>
+                    ) : subjects.length === 0 ? (
+                        <CardWrapper className="flex flex-col items-center justify-center p-20 text-center opacity-40">
+                            <GraduationCap className="w-16 h-16 text-skin-muted mb-4" />
+                            <h4 className="text-sm font-black uppercase tracking-widest text-skin-muted">No Subjects Found</h4>
+                            <p className="text-[10px] font-bold mt-2 uppercase">Create subjects from the dashboard</p>
+                        </CardWrapper>
+                    ) : (
+                        filteredSubjects.map(subject => {
+                            const isExpanded = expandedSubject === subject.id;
+                            const subjectResults = results[subject.id];
+                            const isLoading = loadingResults === subject.id;
+
+                            return (
+                                <div key={subject.id} className="group">
+                                    <div
+                                        onClick={() => toggleSubject(subject.id)}
+                                        className={`p-8 flex items-center justify-between border-b border-skin-border ${index % 2 === 0 ? 'bg-skin-accent-1' : 'bg-skin-accent-2'} ${isExpanded ? 'rounded-t-[3rem]' : 'rounded-[3rem]'} transition-all cursor-pointer relative overflow-hidden`}
+                                    >
+                                        <div className="flex items-center gap-6">
+                                            <div className="w-16 h-16 bg-white rounded-3xl flex items-center justify-center text-skin-accent shadow-sm border border-skin-border/30">
+                                                <GraduationCap className="w-10 h-10" />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <h3 className="text-3xl font-bold text-skin-text tracking-tighter uppercase">{subject.name}</h3>
+                                                <div className="flex items-center gap-4">
+                                                    <span className="text-[10px] font-bold text-skin-muted uppercase tracking-[0.3em] opacity-60">{subject.class_name || 'Unclassified'}</span>
+                                                    <div className="w-1.5 h-1.5 rounded-full bg-skin-border/50" />
+                                                    <span className="text-[10px] font-bold text-skin-muted uppercase tracking-[0.3em] opacity-40">{subject.academic_year || 'Current Cycle'}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center gap-6">
+                                            <button
+                                                onClick={(e) => handleExport(e, subject.id)}
+                                                className="flex items-center gap-3 px-8 py-4 bg-emerald-500 text-white rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-2xl shadow-emerald-500/20 hover:scale-105 transition-all italic border-b-4 border-emerald-600/20 group/export"
+                                            >
+                                                <FileDown className="w-4 h-4" />
+                                                Export
+                                            </button>
+                                            <div className={`p-4 rounded-[1.5rem] transition-all transform ${isExpanded ? 'rotate-180 bg-skin-accent text-skin-page' : 'bg-skin-accent/5 text-skin-accent'}`}>
+                                                <ChevronDown className="w-6 h-6" />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* table detail area */}
+                                    {isExpanded && (
+                                        <div className="bg-white border-x-2 border-b-2 border-skin-accent rounded-b-[3rem] overflow-hidden animate-in slide-in-from-top-8 duration-700 shadow-2xl shadow-skin-accent/5">
+                                            {isLoading ? (
+                                                <div className="p-20 flex flex-col items-center gap-6">
+                                                    <Loader className="w-10 h-10 text-skin-accent animate-spin" />
+                                                    <span className="text-[10px] font-black uppercase tracking-[0.4em] text-skin-muted italic">Loading Results...</span>
+                                                </div>
+                                            ) : subjectResults ? (
+                                                <div className="flex flex-col">
+                                                    {/* stats header */}
+                                                    <div className="px-10 py-6 bg-skin-accent/5 border-b border-skin-accent/10 flex flex-wrap items-center gap-12">
+                                                        {[
+                                                            { icon: Users, val: `${subjectResults.stats.total_students} Students`, color: 'text-skin-text' },
+                                                            { icon: CheckCircle, val: `${subjectResults.stats.evaluated} Evaluated`, color: 'text-emerald-500' },
+                                                            { icon: Clock, val: `${subjectResults.stats.pending} Pending`, color: 'text-skin-accent' },
+                                                            { icon: TrendingUp, val: `Avg: ${subjectResults.stats.average_pct?.toFixed(1) || 0}%`, color: 'text-skin-text' }
+                                                        ].map((s, i) => (
+                                                            <div key={i} className="flex items-center gap-3">
+                                                                <s.icon className={`w-5 h-5 ${s.color}`} />
+                                                                <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${s.color} italic`}>{s.val}</span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+
+                                                    {/* matrix table */}
+                                                    <div className="overflow-x-auto custom-scrollbar">
+                                                        <table className="w-full text-left border-collapse">
+                                                            <thead>
+                                                                <tr className="bg-skin-page/20 text-[10px] font-black uppercase tracking-[0.3em] text-skin-muted border-b border-skin-border/50">
+                                                                    <th className="px-10 py-6 sticky left-0 bg-white z-20 italic">Name / Roll No</th>
+                                                                    {subjectResults.questions.map(q => (
+                                                                        <th key={q} className="px-6 py-6 text-center font-black italic">Q{q}</th>
+                                                                    ))}
+                                                                    <th className="px-8 py-6 text-center italic">Total</th>
+                                                                    <th className="px-8 py-6 text-center italic">%</th>
+                                                                    <th className="px-10 py-6 text-right italic">Status</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody className="divide-y divide-skin-border/30">
+                                                                {subjectResults.students.map((student) => (
+                                                                    <tr key={student.id} className="hover:bg-skin-accent/5 transition-colors group/row">
+                                                                        <td className="px-10 py-6 sticky left-0 bg-white z-10 border-r border-skin-border/10 group-hover/row:bg-skin-accent/10 transition-colors">
+                                                                            <div className="flex flex-col">
+                                                                                <span className="text-sm font-black text-skin-text italic uppercase tracking-tighter">{student.name}</span>
+                                                                                <span className="text-[9px] font-black text-skin-muted uppercase tracking-[0.3em] opacity-40">Roll Number: {student.roll_number}</span>
+                                                                            </div>
+                                                                        </td>
+                                                                        {subjectResults.questions.map(q => {
+                                                                            const mark = student.marks[q];
+                                                                            return (
+                                                                                <td key={q} className="px-6 py-6 text-center font-mono text-[11px] font-black">
+                                                                                    {mark ? (
+                                                                                        <span className="text-skin-text opacity-90">{mark.awarded}</span>
+                                                                                    ) : (
+                                                                                        <span className="text-skin-muted/20">--</span>
+                                                                                    )}
+                                                                                </td>
+                                                                            );
+                                                                        })}
+                                                                        <td className="px-8 py-6 text-center font-black text-sm text-skin-text italic">
+                                                                            {student.total_awarded} / {student.total_max}
+                                                                        </td>
+                                                                        <td className={`px-8 py-6 text-center text-lg font-black italic ${getGradeColor(student.percentage)}`}>
+                                                                            {student.percentage}%
+                                                                        </td>
+                                                                        <td className="px-10 py-6 text-right">
+                                                                            <div className="flex justify-end">
+                                                                                {getStatusBadge(student.status)}
+                                                                            </div>
+                                                                        </td>
+                                                                    </tr>
+                                                                ))}
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <div className="p-20 text-center text-skin-muted opacity-30 italic">
+                                                    <Users className="w-16 h-16 mx-auto mb-6" />
+                                                    <p className="text-[12px] font-black uppercase tracking-[0.5em]">No Students Found</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })
+                    )}
+                </div>
+            </div>
+        </PageTemplate>
     );
 };
 
